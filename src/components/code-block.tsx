@@ -31,7 +31,11 @@ function CopyButton({ value }: { value: string }) {
       className="text-muted-foreground hover:text-foreground"
       aria-label={copied ? "Copied" : "Copy to clipboard"}
     >
-      {copied ? <Check aria-hidden className="h-3.5 w-3.5" /> : <Copy aria-hidden className="h-3.5 w-3.5" />}
+      {copied ? (
+        <Check aria-hidden className="h-3.5 w-3.5" />
+      ) : (
+        <Copy aria-hidden className="h-3.5 w-3.5" />
+      )}
       <span>{copied ? "Copied" : "Copy"}</span>
     </Button>
   );
@@ -39,11 +43,13 @@ function CopyButton({ value }: { value: string }) {
 
 export function CodeBlock({ code, className }: { code: string; className?: string }) {
   return (
-    <div className={cn("group relative rounded-md border border-border bg-secondary/60", className)}>
+    <div
+      className={cn("group relative rounded-md border border-border bg-secondary/60", className)}
+    >
       <div className="absolute right-2 top-2 opacity-80 transition-opacity group-hover:opacity-100">
         <CopyButton value={code} />
       </div>
-      <pre className="overflow-x-auto p-4 pr-24 font-mono text-[0.8125rem] leading-relaxed">
+      <pre className="overflow-x-auto px-4 pb-4 pt-10 font-mono text-[0.8125rem] leading-relaxed">
         <code>{code}</code>
       </pre>
     </div>

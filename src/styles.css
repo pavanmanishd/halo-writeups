@@ -131,6 +131,10 @@
   --chart-3: oklch(0.725 0.048 229.9);
   --chart-4: oklch(0.606 0.068 170.7);
   --chart-5: oklch(0.466 0.052 182.0);
+  --seq-1: #97b8d8;
+  --seq-2: #6494c4;
+  --seq-3: #3b6b9b;
+  --seq-4: #2a4c6f;
 }
 
 .dark {
@@ -157,6 +161,10 @@
   --chart-3: oklch(0.635 0.074 231.3);
   --chart-4: oklch(0.689 0.067 171.3);
   --chart-5: oklch(0.724 0.068 182.7);
+  --seq-1: #2e669e;
+  --seq-2: #498aca;
+  --seq-3: #81adda;
+  --seq-4: #b8d1ea;
 }
 
 @layer base {

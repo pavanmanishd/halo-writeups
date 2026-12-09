@@ -1,4 +1,4 @@
-import type { Launch, OptEntry, OptPoint } from "./types";
+import type { Launch, LossCurve, NumericsRow, OptEntry, OptPoint, Stage } from "./types";
 
 const checks = [
   "finite_loss",
@@ -11,28 +11,278 @@ const checks = [
 ].map((name) => ({ name, ok: true }));
 
 const points: OptPoint[] = [
-  { label: "seq 1k, batch 1", base: 1533.3, ours: 3259.6, peakBase: 61.1, peakOurs: 73.9, checks },
-  { label: "seq 1k, batch 16", base: 2527.8, ours: 4603.3, peakBase: 111.8, peakOurs: 108.5, checks },
-  { label: "seq 2k, batch 1", base: 2144.0, ours: 4686.1, peakBase: 64.4, peakOurs: 68.0, checks },
-  { label: "seq 2k, batch 8", base: 2507.3, ours: 4543.6, peakBase: 111.8, peakOurs: 108.5, checks },
-  { label: "seq 4k, batch 1", base: 2337.7, ours: 5323.4, peakBase: 71.2, peakOurs: 99.9, checks },
-  { label: "seq 4k, batch 5", base: 2486.3, ours: 4363.9, peakBase: 125.3, peakOurs: 103.3, checks },
-  { label: "seq 8k, batch 1", base: 2413.8, ours: 4709.1, peakBase: 84.7, peakOurs: 109.8, checks },
-  { label: "seq 8k, batch 2", base: 2446.9, ours: 4339.7, peakBase: 111.8, peakOurs: 108.5, checks },
-  { label: "seq 16k, batch 1", base: 2409.0, ours: 4226.5, peakBase: 111.8, peakOurs: 108.6, checks },
-  { label: "seq 32k, batch 1", base: 0, ours: 3832.4, fits: false, oursOnly: true, peakOurs: 96.9, checks: [] },
+  {
+    label: "seq 1k, batch 1",
+    base: 1533.3,
+    ours: 3259.6,
+    peakBase: 61.1,
+    peakOurs: 73.9,
+    planLayers: 52,
+    checks,
+  },
+  {
+    label: "seq 1k, batch 16",
+    base: 2527.8,
+    ours: 4603.3,
+    peakBase: 111.8,
+    peakOurs: 108.5,
+    planLayers: 13,
+    checks,
+  },
+  {
+    label: "seq 2k, batch 1",
+    base: 2144.0,
+    ours: 4686.1,
+    peakBase: 64.4,
+    peakOurs: 68.0,
+    planLayers: 52,
+    checks,
+  },
+  {
+    label: "seq 2k, batch 8",
+    base: 2507.3,
+    ours: 4543.6,
+    peakBase: 111.8,
+    peakOurs: 108.5,
+    planLayers: 13,
+    checks,
+  },
+  {
+    label: "seq 4k, batch 1",
+    base: 2337.7,
+    ours: 5323.4,
+    peakBase: 71.2,
+    peakOurs: 99.9,
+    planLayers: 52,
+    checks,
+  },
+  {
+    label: "seq 4k, batch 5",
+    base: 2486.3,
+    ours: 4363.9,
+    peakBase: 125.3,
+    peakOurs: 103.3,
+    planLayers: 9,
+    checks,
+  },
+  {
+    label: "seq 8k, batch 1",
+    base: 2413.8,
+    ours: 4709.1,
+    peakBase: 84.7,
+    peakOurs: 109.8,
+    planLayers: 29,
+    checks,
+  },
+  {
+    label: "seq 8k, batch 2",
+    base: 2446.9,
+    ours: 4339.7,
+    peakBase: 111.8,
+    peakOurs: 108.5,
+    checks,
+  },
+  {
+    label: "seq 16k, batch 1",
+    base: 2409.0,
+    ours: 4226.5,
+    peakBase: 111.8,
+    peakOurs: 108.6,
+    planLayers: 13,
+    checks,
+  },
+  {
+    label: "seq 32k, batch 1",
+    base: 0,
+    ours: 3832.4,
+    fits: false,
+    oursOnly: true,
+    peakOurs: 96.9,
+    planLayers: 4,
+    checks: [],
+  },
 ];
 
 const launches: Launch[] = [
   { label: "seq 1k, batch 1", startBase: 50.3, startOurs: 48.2, wholeBase: 66.0, wholeOurs: 56.5 },
-  { label: "seq 1k, batch 16", startBase: 53.8, startOurs: 48.7, wholeBase: 209.4, wholeOurs: 134.8 },
+  {
+    label: "seq 1k, batch 16",
+    startBase: 53.8,
+    startOurs: 48.7,
+    wholeBase: 209.4,
+    wholeOurs: 134.8,
+  },
   { label: "seq 2k, batch 1", startBase: 48.2, startOurs: 46.7, wholeBase: 71.0, wholeOurs: 58.1 },
-  { label: "seq 2k, batch 8", startBase: 55.2, startOurs: 48.1, wholeBase: 211.9, wholeOurs: 135.7 },
+  {
+    label: "seq 2k, batch 8",
+    startBase: 55.2,
+    startOurs: 48.1,
+    wholeBase: 211.9,
+    wholeOurs: 135.7,
+  },
   { label: "seq 4k, batch 1", startBase: 49.6, startOurs: 45.7, wholeBase: 91.5, wholeOurs: 65.6 },
-  { label: "seq 4k, batch 5", startBase: 55.5, startOurs: 50.1, wholeBase: 252.6, wholeOurs: 163.2 },
+  {
+    label: "seq 4k, batch 5",
+    startBase: 55.5,
+    startOurs: 50.1,
+    wholeBase: 252.6,
+    wholeOurs: 163.2,
+  },
   { label: "seq 8k, batch 1", startBase: 50.3, startOurs: 48.6, wholeBase: 131.6, wholeOurs: 91.3 },
-  { label: "seq 8k, batch 2", startBase: 53.9, startOurs: 52.6, wholeBase: 214.6, wholeOurs: 143.7 },
-  { label: "seq 16k, batch 1", startBase: 56.8, startOurs: 50.3, wholeBase: 220.0, wholeOurs: 143.9 },
+  {
+    label: "seq 8k, batch 2",
+    startBase: 53.9,
+    startOurs: 52.6,
+    wholeBase: 214.6,
+    wholeOurs: 143.7,
+  },
+  {
+    label: "seq 16k, batch 1",
+    startBase: 56.8,
+    startOurs: 50.3,
+    wholeBase: 220.0,
+    wholeOurs: 143.9,
+  },
+];
+
+const pointLabels = points.filter((p) => p.fits !== false).map((p) => p.label);
+
+/** Base and head tokens/s/GPU per point, in `pointLabels` order, for each full row. */
+const rowPlanOnly: [number, number][] = [
+  [1610.7, 3420.3],
+  [2539.9, 2873.7],
+  [2168.0, 3822.5],
+  [2502.7, 2823.5],
+  [2373.9, 3232.9],
+  [2500.3, 2819.9],
+  [2409.3, 2739.1],
+  [2460.0, 2768.4],
+  [2422.6, 2720.7],
+];
+const rowWithE4m3: [number, number][] = [
+  [1645.7, 3459.9],
+  [2538.3, 3738.9],
+  [2130.8, 4700.6],
+  [2514.7, 3691.7],
+  [2355.2, 3487.5],
+  [2495.0, 3642.9],
+  [2417.8, 3522.6],
+  [2458.5, 3568.5],
+  [2421.2, 3472.4],
+];
+const ratios = (row: [number, number][]) => row.map(([b, o]) => o / b);
+
+const stages: Stage[] = [
+  {
+    label: "Plan and host work",
+    adds: "Checkpointing plan, fused norms, grouped AdamW, skipped RNG-state save",
+    source: "Full row, Hugging Face Jobs H200, Dec 7",
+    gain: 1.2992,
+    points: ratios(rowPlanOnly),
+  },
+  {
+    label: "+ e4m3 frozen base",
+    adds: "Two e4m3 copies of each frozen weight, gated at 2,048 tokens",
+    source: "Full row, Hugging Face Jobs H200, Dec 7",
+    gain: 1.5922,
+    points: ratios(rowWithE4m3),
+  },
+  {
+    label: "+ head loss, packed LoRA, the rest",
+    adds: "Supervised-position loss, packed LoRA, one e4m3 copy, bf16 norm weight, start-up",
+    source: "Full row, Modal H200, Dec 9 (the submitted result)",
+    gain: 1.9303,
+    points: points.filter((p) => p.fits !== false).map((p) => p.ours / p.base),
+  },
+];
+
+const lossCurve: LossCurve = {
+  point: "seq 4k, batch 5",
+  base: [
+    0.9569, 0.8622, 0.8529, 0.941, 0.8601, 0.8707, 0.8547, 0.7844, 0.8865, 0.9003, 0.8617, 0.777,
+    0.8481, 0.8247, 0.9125, 0.9, 0.9051, 0.9164, 0.8388, 0.8629, 0.9135, 0.97, 0.9345, 0.9014,
+    0.9042,
+  ],
+  ours: [
+    0.9571, 0.8576, 0.8528, 0.9421, 0.8613, 0.8701, 0.8551, 0.7859, 0.8879, 0.9012, 0.8626, 0.7774,
+    0.8496, 0.8253, 0.9121, 0.9015, 0.9056, 0.9189, 0.8398, 0.8645, 0.9138, 0.9701, 0.936, 0.9015,
+    0.906,
+  ],
+};
+
+const numerics: NumericsRow[] = [
+  {
+    point: "seq 1k, batch 1",
+    step1Base: 0.9757,
+    step1Ours: 0.9775,
+    meanBase: 0.784,
+    meanOurs: 0.784,
+    baseRange: [0.7834, 0.785],
+  },
+  {
+    point: "seq 1k, batch 16",
+    step1Base: 0.8679,
+    step1Ours: 0.8696,
+    meanBase: 0.8915,
+    meanOurs: 0.8921,
+    baseRange: [0.8912, 0.8917],
+  },
+  {
+    point: "seq 2k, batch 1",
+    step1Base: 1.1906,
+    step1Ours: 1.1952,
+    meanBase: 0.838,
+    meanOurs: 0.8389,
+    baseRange: [0.8375, 0.8391],
+  },
+  {
+    point: "seq 2k, batch 8",
+    step1Base: 0.9239,
+    step1Ours: 0.9244,
+    meanBase: 0.8984,
+    meanOurs: 0.8977,
+    baseRange: [0.898, 0.8987],
+  },
+  {
+    point: "seq 4k, batch 1",
+    step1Base: 1.0681,
+    step1Ours: 1.071,
+    meanBase: 0.8672,
+    meanOurs: 0.8681,
+    baseRange: [0.8669, 0.8676],
+  },
+  {
+    point: "seq 4k, batch 5",
+    step1Base: 0.9569,
+    step1Ours: 0.9571,
+    meanBase: 0.8816,
+    meanOurs: 0.8822,
+    baseRange: [0.8815, 0.882],
+  },
+  {
+    point: "seq 8k, batch 1",
+    step1Base: 1.0047,
+    step1Ours: 1.007,
+    meanBase: 0.8776,
+    meanOurs: 0.8784,
+    baseRange: [0.8776, 0.8781],
+  },
+  {
+    point: "seq 8k, batch 2",
+    step1Base: 0.8776,
+    step1Ours: 0.8802,
+    meanBase: 0.8819,
+    meanOurs: 0.8827,
+    baseRange: [0.8817, 0.8821],
+  },
+  {
+    point: "seq 16k, batch 1",
+    step1Base: 0.8825,
+    step1Ours: 0.883,
+    meanBase: 0.8862,
+    meanOurs: 0.8868,
+    baseRange: [0.8862, 0.887],
+  },
 ];
 
 const phaseLaunch = launches[4]!;
@@ -46,7 +296,39 @@ export const optMeta: OptEntry = {
   category: "sft-step-time",
   hardware: "1× H200",
   summary:
-    "Six switches on one H200: an e4m3 frozen base, a loss on the supervised positions only, packed LoRA, an exact checkpointing plan, the norm weight in the run's dtype and a shorter start-up. Steps run 1.93x faster over the row, with every kit check passing.",
+    "Six switches on one H200: an e4m3 frozen base, a loss on the supervised positions only, packed LoRA, an exact checkpointing plan, the norm weight in the run's dtype and a shorter start-up. Training steps run 1.93x faster over the row and a whole launch 1.43x, with every kit check passing.",
+  abstract: [
+    "LoRA fine-tuning of Muse Glimmer 30B on one H200 is bound by the frozen base. Only the adapters train, yet the base step runs every frozen projection as bf16 GEMMs forward and backward, builds 202k-wide logits for positions that carry no label, recomputes all 52 layers whatever memory is free, and spends about 50 s in start-up before step 1 is done.",
+    "This branch adds six switches, each aimed at one of those costs. The frozen weights run in e4m3 with power-of-two row scales, so one copy serves the forward and the input gradient. The loss runs only on supervised positions, in chunks, so the full logits never exist. Adapters that read the same input share one GEMM. A checkpointing plan spends the memory those changes free on leaving layers out of a checkpoint. The centred norm weight is held in bf16. Start-up imports less and streams the weights.",
+    "Over the kit's 9 points the training steps run 1.930x faster, 2,288.7 → 4,417.8 tokens/s/GPU, from 1.75x at 16k to 2.28x at 4k batch 1, and every kit check passes on every repeat. Start-up gains 1.08x on Modal, so a whole launch runs 1.43x faster. The 32k point, which runs out of memory on the base, fits on this branch.",
+    "Four switches change numbers slightly. At every point the step-1 loss is within 0.39% of the base and the mean loss within 0.001, the size of the base's own run-to-run spread.",
+  ],
+  setup: [
+    { label: "Hardware", value: "One NVIDIA H200 (141 GB), Modal" },
+    {
+      label: "Reference row",
+      value:
+        "muse-glimmer-30b-sft-lora-1gpu: 1k to 32k tokens, batch 1 and the largest batch the base fits",
+    },
+    { label: "Base", value: "f08583f6, the Halo 1.3.0 competition branch" },
+    { label: "Head", value: "4aa70606 with all six switches set; submitted as opt-meta-stack" },
+    {
+      label: "Protocol",
+      value:
+        "compare.py run: both sides in one job, one discarded warm-up launch per side, 3 interleaved repeats per side",
+    },
+    {
+      label: "Metric",
+      value:
+        "tokens/s/GPU over steps 6 to 25 of a 25-step launch; the row gain is the geometric mean of the per-point speedups",
+    },
+    {
+      label: "Checks",
+      value:
+        "finite_loss, batch_digests, order, data, step1_loss, loss_band, loss_mean, on every repeat",
+    },
+    { label: "Cost", value: "About 3 h 20 min of one H200 for the full row" },
+  ],
   unit: "tokens/s/GPU",
   pointNoun: "sequence length and batch",
   branch: "opt-meta-stack",
@@ -84,29 +366,82 @@ export const optMeta: OptEntry = {
   points,
   changes: [
     {
-      what: "e4m3 frozen base (HALO_FP8_FROZEN_BASE=1)",
-      how: "Only the adapters train, so each frozen base weight is stored once in e4m3 with a power-of-two scale per row. The forward and the input gradient run through torch's scaled matmul; one Triton kernel rebuilds the transposed operand per backward pass, exactly, because the scales are powers of two. One copy takes half the bytes of bf16, about 28 GB less on this model.",
+      what: "e4m3 frozen base",
+      flag: "HALO_FP8_FROZEN_BASE=1",
+      why: "Only the adapters train, yet every step runs each frozen projection as a bf16 GEMM twice, forward and for the input gradient, and the bf16 weights take about 56 GB of the card.",
+      how: "Each frozen weight is quantized once, at load, to e4m3 with one power-of-two scale per output row. The forward runs torch's scaled matmul on that weight and on the activation, quantized per row by a Triton kernel. The input gradient needs the weight transposed: one Triton kernel rebuilds the transposed e4m3 operand from the same copy on every backward pass, and since the scales are powers of two the rebuild is exact, so one copy is all the branch holds. Adapters, their gradients and the optimizer stay in bf16. The narrow 6656 × 256 linears, and micro-batches under 2,048 tokens, keep bf16: there the quantization costs more than the GEMM saves.",
+      numerics:
+        "The frozen GEMMs round through e4m3, so the loss moves a little. Every kit loss check passes; the table under Correctness gives the gaps per point.",
+      effect:
+        "On top of the plan, the full row went from 1.299 to 1.592 with two copies (Dec 7). With one copy, at 8k × 1 and 4k × 5: 1.441 and 1.454 over the base, with peaks 84.7 → 62.8 GiB and 125.3 → 103.4 GiB.",
     },
     {
-      what: "Loss on the supervised positions only (HALO_SUPERVISED_HEAD_LOSS=1)",
-      how: "The row trains on completions only, so the head and the softcapped cross-entropy run through Liger's fused linear cross-entropy on the rows whose label is not -100, in chunks. The 202k-wide logits never exist in full: 36 GB less at 16k tokens.",
+      what: "Loss on the supervised positions only",
+      flag: "HALO_SUPERVISED_HEAD_LOSS=1",
+      why: "The vocabulary is 202k wide. The base projects every position to logits, softcaps them, upcasts them and runs cross-entropy, though the row trains on completion tokens only; at 16k tokens the logits and their gradient take about 36 GB.",
+      how: "The hidden states of positions whose label is not -100 are gathered first. The head then runs as Liger's fused linear cross-entropy over those rows in chunks, with the logit softcap inside the kernel. The full logits tensor is never built, and the gradient flows back only to the gathered rows.",
+      numerics:
+        "The chunked loss sums in a different order from one cross-entropy over the whole tensor, so the loss differs in its last digits.",
+      effect:
+        "Together with packed LoRA, at 4k × 1 and 16k × 1: 1.941 and 1.526 over the base; the peak at 16k fell from 111.8 to 75.8 GiB.",
     },
     {
-      what: "Packed LoRA (HALO_PACKED_LORA=1)",
-      how: "The q/k/v adapters, and the gate/up adapters, read the same input, so their lora_A projections run as one GEMM per group, and each LoRA delta is added into the base output in place. Parameters, optimizer state and the saved adapter keep PEFT's layout.",
+      what: "Packed LoRA",
+      flag: "HALO_PACKED_LORA=1",
+      why: "PEFT runs every adapter as its own small GEMMs. The q, k and v adapters each project the same normed input through their own lora_A, and every delta is added to a new copy of the base output.",
+      how: "The lora_A weights of q, k and v are concatenated so one GEMM computes all three down-projections; gate and up do the same. Each lora_B result is added into the base output in place with addmm_. Parameters, optimizer state and the saved adapter keep PEFT's per-module layout; only the forward groups them.",
+      numerics:
+        "The modules in a group share one dropout mask instead of drawing one each. Every element still drops with p = 0.05.",
+      effect: "Measured with the supervised-position loss, above.",
     },
     {
-      what: "An exact checkpointing plan (HALO_GC_PLAN=1)",
-      how: "The plan measures the first step fully checkpointed and leaves as many of the top layers out of a checkpoint as its memory budget holds: all 52 layers at 1k and 2k batch 1, 9 at 4k batch 5, 13 at 16k batch 1.",
+      what: "An exact checkpointing plan",
+      flag: "HALO_GC_PLAN=1",
+      why: "The base checkpoints all 52 layers at every point, so every forward runs twice, even at 1k tokens where most of the card is free.",
+      how: "The plan runs step 1 fully checkpointed and records the peak and each layer's activation size. From step 2 it leaves the top K layers out of a checkpoint, K the largest count whose predicted peak stays under the memory budget with the margins the plan always kept. K was 52 at 1k, 2k and 4k batch 1, 29 at 8k × 1, 13 at 16k tokens per step, 9 at 4k × 5 and 4 at 32k.",
+      numerics: "None. The plan changes which activations are recomputed, not what is computed.",
+      effect:
+        "With fused norms, the grouped AdamW and the host trims, the full row measured 1.299, 2.12x at 1k × 1 (Dec 7).",
     },
     {
-      what: "Norm weight in the run's dtype (HALO_NORM_WEIGHT_RUN_DTYPE=1)",
-      how: "Glimmer's centred RMSNorm weight 1 + w is held in bf16, so the fused norm reads the activation directly instead of through an fp32 copy and a cast back.",
+      what: "Norm weight in the run's dtype",
+      flag: "HALO_NORM_WEIGHT_RUN_DTYPE=1",
+      why: "Glimmer's RMSNorm is centred: its weight is 1 + w. The base builds 1 + w in fp32 on every call and runs the norm through an fp32 copy of the activation and a cast back.",
+      how: "1 + w is computed once and held in bf16, so the fused norm kernel reads the bf16 activation and weight directly.",
+      numerics: "1 + w rounds to bf16: at most one bf16 ulp per element.",
+      effect:
+        "Removes an fp32 copy and a cast around every norm call; that copy was a visible elementwise cost in the step's profile at 4k × 5.",
     },
     {
-      what: "Shorter start-up (HALO_FAST_START=1, plus import changes that are always on)",
-      how: "The weights stream from the safetensors shards through pinned, threaded reads, and the training scripts import reporting backends, Liger's model registry and the context-parallel family modules only on the path that uses them.",
+      what: "Shorter start-up",
+      flag: "HALO_FAST_START=1",
+      why: "On Modal a launch spends about 50 s before step 1 is done: 27 s importing, 10 s reading 60 GB of weights, and the rest building the trainer.",
+      how: "Safetensors shards are read by a thread pool into pinned host buffers and copied to the GPU as they land, on one rank per node, and the snapshot path is resolved once. Independently of the switch, the training scripts now import the reporting backends, Liger's model registry, the context-parallel family modules, bitsandbytes' converter and the S3 client only on the path that uses them; a CPU test holds them out of the import graph.",
+      numerics: "None.",
+      effect:
+        "Imports 26.8 → 20.0 s on Modal. On a Hugging Face H200 with a local disk the weight load went from 9.6 s to 3-6 s and start-up from 35.3 s to 31.5 s at 4k × 1. On Modal's network volume the streamed read is slower than from_pretrained (13-15 s against 10 s), which is why start-up there gained only 1.08x.",
     },
+  ],
+  diagram: "glimmer-layer",
+  diagramCaption:
+    "One decoder layer and the head on this branch. Numbered boxes are the changes below; plain boxes run as on the base. The stack on the right is the plan at 4k, batch 5: the top 9 layers keep their activations and the other 43 are recomputed in the backward.",
+  ladder: {
+    caption:
+      "Speedup at each point after each stage, as full rows of the kit with 3 repeats per side. The first two rows ran on Hugging Face Jobs and the last on Modal, all on one H200 against the same base. The plan pays most at batch 1, where memory is free; the e4m3 base lifts every point from 4k up; the last stage lifts 4k and 8k at batch 1 most, because the memory it frees lets the plan leave 52 and 29 layers out of a checkpoint there.",
+    pointLabels,
+    stages,
+  },
+  memoryNote:
+    "Each switch that saves memory feeds the checkpointing plan, which spends what was freed on leaving more layers out of a checkpoint. So peaks rise toward the plan's budget of about 113 GiB where the base sat low, and fall where the base sat at its limit. At 4k × 5 the base peaks at 125.3 GiB with every layer checkpointed; this branch peaks at 103.3 GiB with 9 layers left out. At 32k the base runs out of memory; this branch fits at 96.9 GiB with 4 layers left out.",
+  lossCurve,
+  numerics,
+  numericsNote:
+    "Step-1 loss is the first step's loss before any update. Mean loss is over the 25 steps of the median curve. The last column is the spread of the base's own three repeats: the gap to this branch is of the same size as the base's run-to-run spread, and every kit loss check (step1_loss, loss_band, loss_mean) passed on every repeat.",
+  headroom: [
+    "From a profile at 4k × 5 of the stack one commit before the final, 10.3 s of GPU time over two steps: the e4m3 GEMMs, cuBLAS's sm90 FP8 kernels, are 42% of it.",
+    "bf16 matmuls (aten::mm and addmm: the LoRA projections and the narrow linears kept in bf16) are 17%. Moving the 6656 × 256 linears to e4m3 needs a quantization fused into the GEMM's prologue to pay.",
+    "RMSNorm forward and backward are 7%, FlashAttention 3 forward and backward 5%, the per-row activation quantization 3% and LoRA dropout 3%. A dropout fused into the lora_A GEMM would remove the last of these.",
+    "Start-up on a network volume: reading the shards with from_pretrained there and streaming only on a local disk would take back the 3-5 s the streamed read lost on Modal.",
   ],
   extras: [
     "Fused Glimmer norms, AdamWBF16's multi-tensor launch on Hopper and the skipped checkpoint RNG-state save carry over from this branch's earlier stack.",
@@ -124,12 +459,12 @@ export const optMeta: OptEntry = {
   reproduce: [
     {
       label: "One point",
-      code: "HALO_GC_PLAN=1 HALO_FP8_FROZEN_BASE=1 HALO_FAST_START=1 HALO_SUPERVISED_HEAD_LOSS=1 HALO_PACKED_LORA=1 \\\n  HALO_NORM_WEIGHT_RUN_DTYPE=1 \\\n  python scripts/benchmarks/reference/compare.py measure muse-glimmer-30b-sft-lora-1gpu --point 4096x1",
+      code: "HALO_GC_PLAN=1 HALO_FP8_FROZEN_BASE=1 HALO_FAST_START=1 \\\nHALO_SUPERVISED_HEAD_LOSS=1 HALO_PACKED_LORA=1 HALO_NORM_WEIGHT_RUN_DTYPE=1 \\\n  python scripts/benchmarks/reference/compare.py measure \\\n  muse-glimmer-30b-sft-lora-1gpu --point 4096x1",
       note: "One H200, about 2 minutes a launch.",
     },
     {
       label: "The whole row",
-      code: "python scripts/benchmarks/reference/compare.py run muse-glimmer-30b-sft-lora-1gpu \\\n  --base f08583f65e4bb927f0f3d61d6d16daaa01ef7824 --repeats 3",
+      code: "HALO_GC_PLAN=1 HALO_FP8_FROZEN_BASE=1 HALO_FAST_START=1 \\\nHALO_SUPERVISED_HEAD_LOSS=1 HALO_PACKED_LORA=1 HALO_NORM_WEIGHT_RUN_DTYPE=1 \\\n  python scripts/benchmarks/reference/compare.py run muse-glimmer-30b-sft-lora-1gpu \\\n  --base f08583f65e4bb927f0f3d61d6d16daaa01ef7824 --repeats 3",
     },
   ],
   reproduceNote:

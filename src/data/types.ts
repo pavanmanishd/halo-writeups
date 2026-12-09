@@ -33,6 +33,8 @@ export interface OptPoint {
   /** Peak allocated GiB per side, when the row records it. */
   peakBase?: number;
   peakOurs?: number;
+  /** Layers the checkpointing plan left out of a checkpoint on this branch, when the run logged it. */
+  planLayers?: number;
   checks: KitCheck[];
 }
 
@@ -50,9 +52,55 @@ export interface Launch {
 export interface Change {
   /** Mechanism name, shown as the bullet lead. */
   what: string;
-  /** One or two sentences on how it works. */
+  /** The switch that turns it on, if any. */
+  flag?: string;
+  /** What cost it removes, in one sentence. */
+  why?: string;
+  /** How it works. */
   how: string;
+  /** Whether it changes numbers, and how. */
+  numerics?: string;
+  /** What it measured on its own, with the run it came from. */
+  effect?: string;
 }
+
+/** One stage in the order the branch was built, measured as a full row. */
+export interface Stage {
+  label: string;
+  /** What this stage adds over the previous one. */
+  adds: string;
+  /** Run, platform and base the row was measured on. */
+  source: string;
+  /** Row gain. */
+  gain: number;
+  /** Speedup per point, in `pointLabels` order. */
+  points: number[];
+}
+
+export interface Ladder {
+  caption: string;
+  pointLabels: string[];
+  stages: Stage[];
+}
+
+/** Loss per step at one point, the median over repeats per side. */
+export interface LossCurve {
+  point: string;
+  base: number[];
+  ours: number[];
+}
+
+export interface NumericsRow {
+  point: string;
+  step1Base: number;
+  step1Ours: number;
+  meanBase: number;
+  meanOurs: number;
+  /** Range of the base's own repeat means, to compare the gap against. */
+  baseRange: [number, number];
+}
+
+export type DiagramKind = "glimmer-layer" | "grpo-step";
 
 export interface Platform {
   name: string;
@@ -70,6 +118,10 @@ export interface OptEntry {
   track: Track;
   /** Page title. */
   title: string;
+  /** Opening paragraphs: the problem, the approach and the result. */
+  abstract?: string[];
+  /** How and where it was measured, as label/value rows. */
+  setup?: { label: string; value: string }[];
   /** Model id from the row. */
   model: string;
   /** Reference row the kit measures. */
@@ -104,6 +156,18 @@ export interface OptEntry {
   launches?: Launch[];
   points: OptPoint[];
   changes: Change[];
+  /** A drawing of where the changes act. */
+  diagram?: DiagramKind;
+  diagramCaption?: string;
+  /** Full rows measured as the branch was built. */
+  ladder?: Ladder;
+  /** Text above the memory chart. */
+  memoryNote?: string;
+  lossCurve?: LossCurve;
+  numerics?: NumericsRow[];
+  numericsNote?: string;
+  /** What is still on the table, from the profile. */
+  headroom?: string[];
   /** What the branch adds on top, beyond the headline change. */
   extras?: string[];
   differences: string[];
@@ -181,7 +245,13 @@ export interface FtEntry {
   };
   data: { label: string; value: string }[];
   /** One worked example of the task, shown as two code blocks. */
-  example?: { title: string; inputLabel: string; input: string; outputLabel: string; output: string }; 
+  example?: {
+    title: string;
+    inputLabel: string;
+    input: string;
+    outputLabel: string;
+    output: string;
+  };
   method: string[];
   results: string[];
   extraSections: {

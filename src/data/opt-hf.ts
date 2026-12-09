@@ -1,4 +1,4 @@
-import type { Launch, OptEntry, OptPoint } from "./types";
+import type { Launch, LossCurve, NumericsRow, OptEntry, OptPoint, Stage } from "./types";
 
 const checks = ["finite_loss", "batch_digests", "step1_loss", "loss_mean"].map((name) => ({
   name,
@@ -15,6 +15,84 @@ const launches: Launch[] = [
   { label: "seq 6k, batch 8", startBase: 54.7, startOurs: 40.0, wholeBase: 124.3, wholeOurs: 73.7 },
 ];
 
+const stages: Stage[] = [
+  {
+    label: "Packed varlen attention",
+    adds: "One FlashAttention 3 varlen call per packed micro-batch",
+    source: "Full row, Hugging Face Jobs H200, Dec 3, base e4048dd7",
+    gain: 1.523,
+    points: [1.125, 2.06],
+  },
+  {
+    label: "+ RNG skip, clip in AdamW",
+    adds: "No checkpoint RNG-state save; the fp32 clip applied in the optimizer",
+    source: "Full row, one H200, Dec 4, base e4048dd7",
+    gain: 1.583,
+    points: [1.091, 2.297],
+  },
+  {
+    label: "+ replayed one-row step",
+    adds: "The batch-1 step captured once as a CUDA graph and replayed",
+    source: "Full row, one H200, Dec 4, base e4048dd7",
+    gain: 2.336,
+    points: [2.554, 2.137],
+  },
+  {
+    label: "+ start-up work, rebased",
+    adds: "Maps in process, batched tokenizer, imports on use; on base f08583f6",
+    source: "Full row, Modal H200, Dec 9, base f08583f6 (the submitted result)",
+    gain: 2.3625,
+    points: points.map((p) => p.ours / p.base),
+  },
+];
+
+const lossCurve: LossCurve = {
+  point: "seq 6k, batch 8",
+  base: [
+    0.1147, -0.0714, -0.2886, -0.0655, -0.12, -0.0762, -0.132, -0.198, 0.2868, -0.3778, -0.2071,
+    0.1551, -0.2478, 0.1199, 0.2179, 0.1034, -0.5515, 0.464, -0.1338, -0.34, -0.5664, 0.1536,
+    -0.2419, -0.285, 0.1212, -0.4301, 0.1755, -0.1466, -0.1592, -0.5535, -0.3297, 0.03, 0.3292,
+    -0.2735, -0.1149, -0.2773, -0.1696, -0.2502, -0.1281, -0.4329, -0.0616, 0.1943, -0.3684, 0.3506,
+    -0.322, -0.4121, 0.0689, -0.0839, 0.0248, 0.1671, -0.2196, -0.3033, -0.0211, -0.479, -0.1822,
+    -0.1776, -0.3712, -0.0874, -0.4634, 0.0482, -0.0634, -0.3123, -0.2217, -0.0876, -0.2257, 0.0258,
+    -0.2637, 0.2364, -0.1022, -0.1378, -0.0218, -0.1953, 0.0129, -0.0345, -0.0698, -0.3794, 0.0986,
+    -0.324, -0.2959, -0.3365, -0.0754, 0.4189, -0.1879, 0.1554, -0.1576, 0.3518, -0.0748, -0.3468,
+    -0.1092, -0.0037, 0.0706, -0.0294, -0.3586, -0.2145, -0.3042, -0.0241, 0.2511, -0.4384, -0.1422,
+    -0.2042,
+  ],
+  ours: [
+    0.1148, -0.0716, -0.2884, -0.0655, -0.1202, -0.0761, -0.1319, -0.1982, 0.2867, -0.3779, -0.2071,
+    0.155, -0.2479, 0.12, 0.2182, 0.1033, -0.5521, 0.4645, -0.1338, -0.3397, -0.5664, 0.1539,
+    -0.2419, -0.2849, 0.1218, -0.4305, 0.1759, -0.1464, -0.1588, -0.554, -0.3302, 0.0305, 0.3303,
+    -0.2735, -0.1144, -0.2773, -0.1694, -0.2496, -0.1283, -0.432, -0.0618, 0.1939, -0.3676, 0.3496,
+    -0.3202, -0.4116, 0.0684, -0.083, 0.0241, 0.166, -0.2199, -0.3014, -0.0219, -0.4774, -0.181,
+    -0.1756, -0.371, -0.0871, -0.4645, 0.0487, -0.0646, -0.3131, -0.2211, -0.0872, -0.226, 0.0253,
+    -0.2638, 0.2361, -0.1021, -0.1383, -0.0228, -0.1963, 0.0056, -0.0353, -0.0664, -0.3774, 0.0998,
+    -0.325, -0.2949, -0.3371, -0.0755, 0.4161, -0.1863, 0.1547, -0.1594, 0.3526, -0.0709, -0.323,
+    -0.1191, 0.0136, 0.0846, -0.0127, -0.3654, -0.2068, -0.302, -0.0212, 0.2652, -0.4316, -0.1326,
+    -0.2043,
+  ],
+};
+
+const numerics: NumericsRow[] = [
+  {
+    point: "seq 6k, batch 1",
+    step1Base: 0.8722,
+    step1Ours: 0.8726,
+    meanBase: 0.0184,
+    meanOurs: 0.0181,
+    baseRange: [0.0182, 0.019],
+  },
+  {
+    point: "seq 6k, batch 8",
+    step1Base: 0.1147,
+    step1Ours: 0.1148,
+    meanBase: -0.1172,
+    meanOurs: -0.1162,
+    baseRange: [-0.1182, -0.1161],
+  },
+];
+
 const phaseLaunch = launches[0]!;
 
 export const optHf: OptEntry = {
@@ -25,6 +103,36 @@ export const optHf: OptEntry = {
   row: "qwen3-4b-offline-grpo-1gpu",
   category: "other",
   hardware: "1× H200",
+  abstract: [
+    "Offline GRPO on Qwen3-4B trains on stored rollouts, so a step is a forward and backward over 6,144-token rows and an optimizer update. On one H200 the base spends much of that step on launches rather than arithmetic: one attention call per row at batch 8, eager kernels at batch 1, a launch per optimizer tensor and an extra clip pass. Each launch also spends about 55 s in start-up, more than its 100 measured steps take at batch 1.",
+    "This branch packs a micro-batch's rows into one variable-length FlashAttention 3 call, replays the batch-1 step from a CUDA graph, groups the optimizer's launches and folds the clip into them. It also drops work the row never needs: the checkpoint RNG save, worker pools forked after CUDA init, row-by-row tokenization and unused imports.",
+    "Over the row's two points the steps run 2.3625x faster, 2.70x at batch 1 and 2.07x at batch 8, with every kit check passing. Start-up drops from 54.6 to 42.7 s and from 54.7 to 40.0 s, so a whole launch runs 1.52x and 1.69x faster: 1.60x over the row.",
+    "Each fast path refuses a layout it cannot keep exact and logs why, so a run that hits one trains the base way and says so.",
+  ],
+  setup: [
+    { label: "Hardware", value: "One NVIDIA H200 (141 GB), Modal" },
+    {
+      label: "Reference row",
+      value: "qwen3-4b-offline-grpo-1gpu: 6,144 tokens at batch 1 and batch 8, 100 steps a launch",
+    },
+    { label: "Base", value: "f08583f6, the Halo 1.3.0 competition branch" },
+    { label: "Head", value: "f51cb46d; submitted as opt-hf-final" },
+    {
+      label: "Protocol",
+      value:
+        "compare.py run: both sides in one job, one discarded warm-up launch per side per point, 3 interleaved repeats per side",
+    },
+    {
+      label: "Metric",
+      value:
+        "samples/s/GPU over steps 6 to 100; the row gain is the geometric mean of the two points' speedups",
+    },
+    {
+      label: "Checks",
+      value: "finite_loss, batch_digests, step1_loss, loss_mean, on every repeat",
+    },
+    { label: "Cost", value: "About 50 min of one H200 for the full row" },
+  ],
   summary:
     "Offline GRPO's step is per-row attention and the optimizer's launch. One varlen attention call per packed batch, batch-1 steps replayed from CUDA graphs and a grouped AdamW launch make the steps 2.36x faster over the row, and three start-up changes take 12-15 s off every launch.",
   unit: "samples/s/GPU",
@@ -64,37 +172,83 @@ export const optHf: OptEntry = {
   points,
   changes: [
     {
-      what: "One varlen attention call per packed batch",
-      how: "packed_rows.py sends each multi-row training micro-batch to the backbone as a single variable-length FlashAttention 3 call, in place of one call per row.",
+      what: "One varlen attention call per packed micro-batch",
+      why: "At batch 8 the base runs attention once per row, each row padded to its own length, so eight small kernels do the work of one.",
+      how: "packed_rows.py concatenates the micro-batch's rows into one sequence and passes their boundaries as cu_seqlens to a single variable-length FlashAttention 3 call, forward and backward. No row attends across another's boundary, and no token is padding.",
+      numerics:
+        "FlashAttention 3's varlen backward is deterministic under the run's FLASH_ATTENTION_DETERMINISTIC switch, which the branch reads instead of forcing. An earlier packed version on SDPA failed loss_mean at batch 8 on run-to-run scatter; on FlashAttention 3 every repeat passes.",
+      effect:
+        "Batch 8 went from 1.134x with packed SDPA to 2.060x with one FlashAttention 3 varlen call (Dec 3).",
     },
     {
-      what: "Batch-1 steps replayed from CUDA graphs",
-      how: "row_graphs.py captures the batch-1 step at the first step and replays it. A row whose length no captured graph covers falls back to the eager step, and HALO_ROW_STEP_GRAPHS=0 keeps the eager step for the whole run.",
+      what: "The batch-1 step replayed from a CUDA graph",
+      flag: "HALO_ROW_STEP_GRAPHS=0 turns it off",
+      why: "At batch 1 a step is one 6,144-token row, small enough that kernel launches, not arithmetic, set the pace.",
+      how: "row_graphs.py pads each row on the right to a multiple of 128 tokens and, the first time it meets a length, captures one forward and backward as a CUDA graph. Later steps copy the row into the graph's static input buffers and replay it. A row whose length no captured graph covers runs the eager step.",
+      numerics:
+        "Padding is masked out of the loss. A GPU test runs 12 steps both ways and finds equal loss and gradient norm.",
+      effect:
+        "In the GPU test a replayed step takes 40 ms against 250 ms eager. Batch 1 went from 1.091x to 2.554x over the base (Dec 4).",
     },
     {
-      what: "Multi-tensor AdamW on Hopper",
-      how: "adamw_bf16.py runs its grouped launch on sm_90 and keeps its launch tables between steps.",
+      what: "Grouped AdamW launch on Hopper",
+      why: "The optimizer updates 398 tensors. Launched one tensor at a time, the update costs more in launches than in arithmetic at this model size.",
+      how: "adamw_bf16.py takes its multi-tensor launch on sm_90 as well, and keeps its launch tables between steps instead of rebuilding them each step.",
+      numerics:
+        "None: a GPU test checks the grouped update against the per-tensor update bit for bit over several steps.",
     },
     {
-      what: "Gradient clip deferred to the optimizer",
-      how: "grad_clipping.py hands the fp32 clip to the optimizer's scale, which already reads the gradients, instead of a separate pass over the parameters.",
+      what: "Gradient clip applied inside the optimizer",
+      why: "The base clips in fp32 in its own pass, reading every gradient one more time before the optimizer reads it again.",
+      how: "grad_clipping.py computes the global norm and hands the clip factor to the optimizer, which applies it as a scale in the pass where it already reads each gradient.",
+      numerics: "The same clip factor, applied in a different pass.",
+      effect: "With the RNG skip below: 1.523x → 1.583x over the row (Dec 4).",
     },
     {
-      what: "Checkpoint RNG save skipped",
-      how: "gradient_checkpointing.py skips the checkpoint's RNG-state save where no forward draws a random number.",
+      what: "No checkpoint RNG-state save where nothing is random",
+      why: "Gradient checkpointing saves and restores the RNG state around every checkpointed layer so dropout can replay its mask; this row draws no random number in the forward.",
+      how: "gradient_checkpointing.py checks, once the model is wrapped, whether any forward draws a random number, and skips the save and restore when none does.",
+      numerics: "None.",
     },
     {
       what: "No worker pool forked under a CUDA context",
-      how: "coordinated_map.py runs a dataset map in the process once it holds a CUDA context: a fork copies the context's page tables into every worker, which cost 1-4 s per map whatever its size.",
+      why: "Each dataset map inside the launch forked a worker pool after the process held a CUDA context. The fork copies the context's page tables into every worker: 1-4 s per map, whatever its size.",
+      how: "coordinated_map.py runs a map in the process once CUDA is initialized, and before that sizes the pool by rows, 512 rows per worker, so small maps stay in the process too.",
+      numerics: "None: the same function runs over the same rows.",
+      effect:
+        "With the batched tokenizer below, start-up at batch 8 went from 39.7 to 35.8 s on Hugging Face Jobs (Dec 9).",
     },
     {
       what: "One batched tokenizer call per split",
-      how: "prompt_completion.py and group_rows.py tokenize all prompts and all completions of a split in one call, on the tokenizer's own threads.",
+      why: "Prompts and completions were tokenized row by row, in Python.",
+      how: "prompt_completion.py and group_rows.py tokenize all prompts and all completions of a split in one call, on the fast tokenizer's own threads.",
+      numerics: "None: the same tokenizer produces the same ids.",
     },
     {
       what: "Imports only on the path that uses them",
-      how: "The training scripts import reporting backends, Liger's model registry, the context-parallel family modules, bitsandbytes' converter and the S3 client only where they are used, about 2 s per launch. A CPU test holds them out.",
+      why: "The GRPO entry point imported every reporting backend and model-family module at start, used or not.",
+      how: "The training scripts import the reporting backends, Liger's model registry, the context-parallel family modules, bitsandbytes' converter and the S3 client only on the path that uses them. A CPU test holds them out of the import graph.",
+      numerics: "None.",
+      effect: "Imports 21.5 → 18.4 s in the Halo image.",
     },
+  ],
+  diagram: "grpo-step",
+  diagramCaption:
+    "The step at batch 1 and at batch 8, and the start-up, on the base (left) and on this branch (right). Numbered boxes are the changes below.",
+  ladder: {
+    caption:
+      "Speedup at each point after each stage, as full kit rows with 3 repeats per side on one H200. The first three ran against base e4048dd7 and the last against f08583f6, the competition's base. Packing makes batch 8; the replayed step makes batch 1. The last stage leaves the step where it was and takes 12-15 s off start-up, which shows in the whole-launch gain, not here.",
+    pointLabels: points.map((p) => p.label),
+    stages,
+  },
+  lossCurve,
+  numerics,
+  numericsNote:
+    "The GRPO loss is a policy-gradient objective, so it sits near zero and changes sign from step to step; compare the gap with the base's own spread in the last column. Every kit check (finite_loss, batch_digests, step1_loss, loss_mean) passed on every repeat, and batch_digests shows both sides trained on the same batches.",
+  headroom: [
+    "Start-up is still 40-43 s, 54-84% of a launch. CUDA-graph capture takes about 4 s of it and the dataset maps about 9 s; both could move to a cached artifact keyed to the data and the checkout.",
+    "Imports are still about 18 s, mostly torch, transformers and TRL, which pulls wandb in on its own import path.",
+    "Batch 8 runs one varlen call per micro-batch but still launches eager kernels around it; a graph per packed length would do for batch 8 what the replayed step did for batch 1.",
   ],
   differences: [
     "Each fast path refuses the layouts it cannot keep bit-identical and logs why, so a run that hits one trains the base way and says so.",
