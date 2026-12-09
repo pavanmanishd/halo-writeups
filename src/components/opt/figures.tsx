@@ -299,7 +299,10 @@ function StackedRows({
                     >
                       {(s.seconds / top) * 100 > 7 ? (
                         <span
-                          className="num truncate px-1 text-2xs font-semibold"
+                          className={cn(
+                            "num whitespace-nowrap px-1 text-2xs font-semibold",
+                            (s.seconds / top) * 100 < 16 && "hidden sm:inline",
+                          )}
                           style={{
                             color:
                               s.fill === OURS ? "var(--primary-foreground)" : "var(--foreground)",

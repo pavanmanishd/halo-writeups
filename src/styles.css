@@ -295,21 +295,11 @@
   .report .figure-body {
     padding-inline: 0.875rem;
   }
-  .report-axis {
-    height: 2.5rem;
-    margin-top: 0.5rem;
+  .report-axis > span:not(:first-child):not(:last-child) {
+    display: none;
   }
-  .report-axis > span {
-    transform: translateX(-50%) rotate(-45deg);
-    transform-origin: center;
-  }
-  .report-axis > span:first-child {
-    transform: rotate(-45deg);
-    transform-origin: left center;
-  }
-  .report-axis > span:last-child {
-    transform: translateX(-100%) rotate(-45deg);
-    transform-origin: right center;
+  .report-axis > span:nth-child(3n + 1):not(:nth-last-child(2)) {
+    display: inline;
   }
   .speedup-row,
   .launch-row,
