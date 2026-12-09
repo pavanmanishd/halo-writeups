@@ -1,0 +1,6 @@
+[
+  {"capability":"code","source":"halo-writeups.zip (Vite + React Router)","outcome":"migrate","status":"verified","next_action":"none"},
+  {"capability":"routes","source":"/ and 9 entry pages under /#/<slug>","outcome":"migrate to /<slug>; old /#/<slug> links redirect","status":"verified","next_action":"none"},
+  {"capability":"theme and dark mode","source":"index.css, theme-toggle","outcome":"migrate","status":"verified","next_action":"none"},
+  {"capability":"schema, records, auth, storage, schedules, endpoints, payments, email, AI","source":"none found","outcome":"not applicable (static site)","status":"verified","next_action":"none"}
+]

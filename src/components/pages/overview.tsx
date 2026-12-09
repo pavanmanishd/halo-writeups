@@ -1,0 +1,181 @@
+import { Link } from "@tanstack/react-router";
+
+import { Badge } from "@/components/ui/badge";
+import { entryCards, ftEntries, optEntries, overview, rowGain } from "@/data/entries";
+import { formatSpeedup } from "@/lib/format";
+
+function EntryCard({ card }: { card: (typeof entryCards)[number] }) {
+  return (
+    <Link
+      to="/$slug"
+      params={{ slug: card.slug }}
+      className="group rounded-lg border border-border bg-card p-5 transition-colors hover:border-primary/50 focus-visible:border-primary"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+            {card.track === "optimization" ? card.category ?? "optimization" : "post-training"}
+          </p>
+          <h3 className="mt-1 text-base font-semibold leading-tight group-hover:text-primary">
+            {card.name}
+          </h3>
+        </div>
+        <p className="num shrink-0 text-2xl font-semibold leading-none tracking-tight">
+          {card.headline}
+        </p>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{card.what}</p>
+      <p className="mt-3 truncate font-mono text-2xs text-muted-foreground">{card.row}</p>
+    </Link>
+  );
+}
+
+export function OverviewPage() {
+  const optimization = entryCards.filter((card) => card.track === "optimization");
+  const postTraining = entryCards.filter((card) => card.track === "post-training");
+
+  return (
+    <div className="animate-fade-in space-y-12">
+      <header className="space-y-6">
+        <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+          White Circle Halo competition
+        </p>
+        <h1 className="max-w-[24ch] text-4xl font-semibold tracking-tight md:text-5xl">
+          {overview.title}
+        </h1>
+        <p className="max-w-[62ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
+          {overview.standfirst}
+        </p>
+        <dl className="grid grid-cols-2 gap-4 border-y border-border py-4 sm:grid-cols-4">
+          {overview.stats.map((stat) => (
+            <div key={stat.label} className="flex flex-col gap-0.5">
+              <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+                {stat.label}
+              </dt>
+              <dd className="num font-mono text-sm">{stat.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="max-w-[68ch] space-y-3">
+          {overview.paragraphs.map((paragraph) => (
+            <p key={paragraph.slice(0, 40)} className="text-sm leading-relaxed text-muted-foreground">
+              {paragraph}
+            </p>
+          ))}
+        </div>
+      </header>
+
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Post-training</h2>
+          <p className="text-xs text-muted-foreground">
+            {postTraining.length} entries · a fine-tune, measured on answers a program can check
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {postTraining.map((card) => (
+            <EntryCard key={card.slug} card={card} />
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Optimization</h2>
+          <p className="text-xs text-muted-foreground">
+            {optimization.length} entries · the kit's row gain on each reference row
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {optimization.map((card) => (
+            <EntryCard key={card.slug} card={card} />
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4 border-t border-border pt-8">
+        <h2 className="text-lg font-semibold tracking-tight">How a page reads</h2>
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+              End to end
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              The base launch's seconds divided by ours, over the phases the kit times. A phase that was
+              not measured is shown as 1.00x rather than estimated.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Row speedup
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              The kit's own gain: the geometric mean of the per-point speedups over the points both
+              sides fit, with each check passing on every repeat.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Repro
+            </p>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Every page names the branch, the base commit and the exact commands. The same commands
+              on a checkout of the base reproduce its side.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-3 border-t border-border pt-8">
+        <h2 className="text-lg font-semibold tracking-tight">At a glance</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border text-left">
+                <th className="py-2 pr-4 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Entry
+                </th>
+                <th className="py-2 pr-4 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Track
+                </th>
+                <th className="py-2 pr-4 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Category
+                </th>
+                <th className="py-2 text-right text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  Headline
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {entryCards.map((card) => (
+                <tr key={card.slug} className="border-b border-border">
+                  <td className="py-2 pr-4">
+                    <Link className="hover:text-primary" to="/$slug"
+      params={{ slug: card.slug }}>
+                      {card.name}
+                    </Link>
+                  </td>
+                  <td className="py-2 pr-4 text-muted-foreground">
+                    {card.track === "optimization" ? "optimization" : "post-training"}
+                  </td>
+                  <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">
+                    {card.category ?? "sft, LoRA"}
+                  </td>
+                  <td className="num py-2 text-right font-medium">{card.headline}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground">
+          <Badge variant="outline">{optEntries.length + ftEntries.length} writeups</Badge>
+          <span>
+            Rows measured against base {optEntries[0]?.baseRef ?? "f08583f6"} on one H200 or 16 pinned
+            CPUs. Best row gain{" "}
+            {formatSpeedup(Math.max(...optEntries.map((entry) => rowGain(entry))))}.
+          </span>
+        </p>
+      </section>
+    </div>
+  );
+}
