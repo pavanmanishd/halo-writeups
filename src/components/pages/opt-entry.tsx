@@ -2,26 +2,30 @@ import type * as React from "react";
 import { Link } from "@tanstack/react-router";
 
 import { CommandList } from "@/components/code-block";
+import { EndToEndChart, LadderChart, LossChart, NumericsTable } from "@/components/opt/charts";
+import { Diagram } from "@/components/opt/diagrams";
+import {
+  ContentsRail,
+  Figure,
+  KpiStrip,
+  LaunchAnatomy,
+  LaunchBars,
+  LossGapChart,
+  MemoryDumbbell,
+  SpeedupDots,
+  startupGain,
+  Swatches,
+  Waterfall,
+} from "@/components/opt/figures";
 import {
   LaunchTable,
   launchGain,
-  PhaseChart,
   PhaseNotes,
   PhaseTable,
   phaseTotals,
 } from "@/components/opt/phases";
-import {
-  EndToEndChart,
-  LadderBars,
-  LadderChart,
-  LossChart,
-  MemoryChart,
-  NumericsTable,
-  PlanTable,
-} from "@/components/opt/charts";
-import { Diagram } from "@/components/opt/diagrams";
-import { ChartLegend, PointsChart, PointsTable } from "@/components/opt/points";
-import { BulletList, KeyValueGrid, Section } from "@/components/section";
+import { PointsTable } from "@/components/opt/points";
+import { BulletList, KeyValueGrid } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -33,119 +37,112 @@ import {
 } from "@/components/ui/table";
 import { phasePointOf, rowGain } from "@/data/entries";
 import type { Change, OptEntry } from "@/data/types";
-import { formatPercentChange, formatSpeedup } from "@/lib/format";
+import { formatSpeedup, speedup } from "@/lib/format";
 
 function MetaRow({ entry }: { entry: OptEntry }) {
   const items = [
     { label: "Model", value: entry.model },
     { label: "Reference row", value: entry.row },
     { label: "Hardware", value: entry.hardware },
+    { label: "Branch", value: entry.branch },
+    { label: "Base", value: entry.baseRef },
   ];
   return (
-    <dl className="grid gap-y-3 border-y border-border py-4 sm:grid-cols-3 sm:gap-x-8">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item) => (
-        <div key={item.label} className="flex flex-col gap-0.5">
+        <div key={item.label} className="min-w-0">
           <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
             {item.label}
           </dt>
-          <dd className="break-words font-mono text-[0.8125rem]">{item.value}</dd>
+          <dd className="mt-0.5 truncate font-mono text-[0.8125rem]" title={item.value}>
+            {item.value}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function Headline({ entry }: { entry: OptEntry }) {
+/** Two headline numbers for entries that carry no KPI list of their own. */
+function DefaultKpis({ entry }: { entry: OptEntry }) {
   const gain = rowGain(entry);
   const totals = phaseTotals(entry);
   const point = phasePointOf(entry);
-  const pointSpeedup = point.ours / point.base;
-  const measuredCount = entry.points.filter((p) => p.fits !== false).length;
-  const wholeLaunch = launchGain(entry);
-  const launchCount = entry.launches?.length ?? 0;
-
+  const measured = entry.points.filter((p) => p.fits !== false).length;
+  const whole = launchGain(entry);
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <div className="rounded-lg border border-border bg-card p-5">
-        <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-          End to end, one launch
-        </p>
-        <p className="mt-2 text-4xl font-semibold leading-none tracking-tight md:text-5xl">
-          {formatSpeedup(wholeLaunch ?? totals.gain)}
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          {wholeLaunch !== null
-            ? `Start-up plus steps, geometric mean of ${launchCount} ${launchCount === 1 ? "point" : "points"}. ${formatSpeedup(totals.gain)} at ${entry.phasePoint ?? entry.points[0]?.label}.`
-            : `${formatPercentChange(totals.gain).replace("+", "")} faster from launch to exit, at ${entry.phasePoint ?? entry.points[0]?.label}.`}
-        </p>
-      </div>
-      <div className="rounded-lg border border-border bg-card p-5">
-        <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Row speedup, the kit's gain
-        </p>
-        <p className="mt-2 text-4xl font-semibold leading-none tracking-tight md:text-5xl">
-          {formatSpeedup(gain)}
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Geometric mean of {measuredCount} {measuredCount === 1 ? "point" : "points"}.{" "}
-          {formatSpeedup(pointSpeedup)} at {point.label}.
-        </p>
-      </div>
-    </div>
+    <KpiStrip
+      items={[
+        {
+          value: formatSpeedup(gain),
+          label: "Row gain",
+          detail: `Geometric mean of ${measured} ${measured === 1 ? "point" : "points"}; ${formatSpeedup(point.ours / point.base)} at ${point.label}.`,
+        },
+        {
+          value: formatSpeedup(whole ?? totals.gain),
+          label: "One launch, end to end",
+          detail: `Start-up plus the measured work at ${entry.phasePoint ?? point.label}.`,
+        },
+      ]}
+    />
   );
 }
 
-function Contents({ items }: { items: { id: string; label: string }[] }) {
+function SectionHead({
+  n,
+  id,
+  kicker,
+  title,
+  lead,
+}: {
+  n: number;
+  id: string;
+  kicker: string;
+  title: string;
+  lead?: string | undefined;
+}) {
   return (
-    <nav aria-label="Contents" className="rounded-lg border border-border bg-card px-5 py-4">
-      <p className="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-        Contents
+    <header id={id} className="scroll-mt-20 space-y-2">
+      <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+        <span className="num text-primary">{String(n).padStart(2, "0")}</span>
+        <span className="mx-2" aria-hidden>
+          /
+        </span>
+        {kicker}
       </p>
-      <ol className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        {items.map((item, index) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() =>
-                document
-                  .getElementById(item.id)
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
-              className="text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              <span className="num mr-2 text-xs">{index + 1}.</span>
-              {item.label}
-            </button>
-          </li>
-        ))}
-      </ol>
-    </nav>
+      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      {lead ? (
+        <p className="max-w-[68ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
+          {lead}
+        </p>
+      ) : null}
+    </header>
   );
 }
 
-function ChangeBlock({ change, index }: { change: Change; index: number }) {
+function ChangeCard({ change, index }: { change: Change; index: number }) {
   const rows = [
-    { label: "Cost it removes", value: change.why },
-    { label: "How it works", value: change.how },
+    { label: "The cost", value: change.why },
+    { label: "The change", value: change.how },
     { label: "Numerics", value: change.numerics },
-    { label: "Measured alone", value: change.effect },
-  ].filter((row) => row.value);
+    { label: "Measured", value: change.effect },
+  ].filter((row): row is { label: string; value: string } => Boolean(row.value));
   return (
-    <div className="rounded-lg border border-border bg-card p-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="num flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+    <article className="rounded-xl border border-border bg-card">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-3.5">
+        <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
           {index + 1}
         </span>
         <h3 className="text-[0.9375rem] font-semibold">{change.what}</h3>
         {change.flag ? (
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.75rem] text-muted-foreground">
+          <code className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[0.75rem] text-muted-foreground">
             {change.flag}
           </code>
         ) : null}
-      </div>
-      <dl className="mt-3 space-y-2">
+      </header>
+      <dl className="divide-y divide-border">
         {rows.map((row) => (
-          <div key={row.label} className="grid gap-0.5 sm:grid-cols-[9rem_1fr] sm:gap-4">
+          <div key={row.label} className="grid gap-1 px-5 py-3 sm:grid-cols-[7rem_1fr] sm:gap-5">
             <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground sm:pt-[3px]">
               {row.label}
             </dt>
@@ -153,275 +150,400 @@ function ChangeBlock({ change, index }: { change: Change; index: number }) {
           </div>
         ))}
       </dl>
-    </div>
+    </article>
   );
 }
 
-function Caption({ children }: { children: React.ReactNode }) {
+function Details({ summary, children }: { summary: string; children: React.ReactNode }) {
   return (
-    <p className="mt-2 max-w-[72ch] text-xs leading-relaxed text-muted-foreground">{children}</p>
+    <details className="group rounded-xl border border-border bg-card">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium">
+        {summary}
+        <span
+          aria-hidden
+          className="text-muted-foreground transition-transform group-open:rotate-45"
+        >
+          +
+        </span>
+      </summary>
+      <div className="border-t border-border px-5 py-4">{children}</div>
+    </details>
   );
 }
 
 export function OptEntryPage({ entry }: { entry: OptEntry }) {
+  const gain = rowGain(entry);
   const hasPlan = entry.points.some((p) => p.planLayers !== undefined);
-  const contents = [
-    entry.abstract?.length ? { id: "overview", label: "Overview" } : null,
-    entry.setup?.length ? { id: "setup", label: "Setup" } : null,
-    { id: "points", label: "Every point" },
-    { id: "phases", label: "Where the time goes" },
-    entry.ladder ? { id: "ladder", label: "How the gain was built" } : null,
-    { id: "mechanism", label: "What changed" },
-    hasPlan ? { id: "memory", label: "Memory and the checkpointing plan" } : null,
-    { id: "correctness", label: "Correctness" },
-    entry.headroom?.length ? { id: "headroom", label: "What is left" } : null,
-    { id: "reproduce", label: "How to reproduce" },
-    { id: "limits", label: "Platforms, dependencies and limits" },
-  ].filter((item): item is { id: string; label: string } => item !== null);
+  const launches = entry.launches ?? [];
+  const fitted = entry.points.filter((p) => p.fits !== false && p.base > 0);
+  const speedups = fitted.map((p) => p.ours / p.base);
+  const wholes = launches.map((l) => speedup(l.wholeBase, l.wholeOurs));
+  const correctness = Boolean(entry.lossGap || entry.lossCurve || entry.numerics?.length);
+
+  let figure = 0;
+  const fig = () => ++figure;
+
+  const sections = [
+    {
+      id: "summary",
+      label: "In short",
+      show: Boolean(entry.inShort?.length || entry.abstract?.length),
+    },
+    { id: "results", label: "Results", show: true },
+    { id: "time", label: "Where the time goes", show: true },
+    { id: "how", label: "How it works", show: true },
+    { id: "built", label: "How the gain was built", show: Boolean(entry.ladder) },
+    { id: "memory", label: "Memory", show: hasPlan },
+    { id: "correctness", label: "Correctness", show: true },
+    { id: "headroom", label: "What is left", show: Boolean(entry.headroom?.length) },
+    { id: "reproduce", label: "Reproduce", show: true },
+    { id: "appendix", label: "Setup, terms, limits", show: true },
+  ].filter((s) => s.show);
+  const number = (id: string) => sections.findIndex((s) => s.id === id) + 1;
 
   return (
-    <article className="animate-fade-in space-y-10">
-      <header className="space-y-5">
+    <article className="animate-fade-in">
+      <header className="space-y-6 pb-10">
         <div className="flex flex-wrap items-center gap-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <Link to="/" className="hover:text-foreground">
+            Halo writeups
+          </Link>
+          <span aria-hidden>/</span>
           <span>Optimization</span>
           <span aria-hidden>·</span>
           <span>{entry.category}</span>
           <span aria-hidden>·</span>
           <span className="font-mono normal-case tracking-normal">{entry.slug}</span>
         </div>
-        <h1 className="max-w-[26ch] text-3xl font-semibold tracking-tight md:text-4xl">
+        <h1 className="max-w-[22ch] text-balance text-3xl font-semibold leading-[1.1] tracking-tight md:text-[2.75rem]">
           {entry.title}
         </h1>
-        <MetaRow entry={entry} />
-        <p className="max-w-[64ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
+        <p className="max-w-[66ch] text-lg leading-relaxed text-muted-foreground">
           {entry.summary}
         </p>
-        <Headline entry={entry} />
-        {entry.runNotes?.length ? (
-          <ul className="space-y-1.5 text-sm leading-relaxed text-muted-foreground">
-            {entry.runNotes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        ) : null}
-        {entry.abstract?.length ? <Contents items={contents} /> : null}
+        {entry.kpis?.length ? <KpiStrip items={entry.kpis} /> : <DefaultKpis entry={entry} />}
+        <div className="border-y border-border py-4">
+          <MetaRow entry={entry} />
+        </div>
       </header>
 
-      {entry.abstract?.length ? (
-        <Section id="overview" title="Overview" eyebrow="Abstract">
-          <div className="max-w-[68ch] space-y-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
-            {entry.abstract.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
-        </Section>
-      ) : null}
+      <div className="grid gap-12 lg:grid-cols-[11.5rem_minmax(0,1fr)]">
+        <aside className="hidden lg:block">
+          <ContentsRail items={sections} />
+        </aside>
 
-      {entry.setup?.length ? (
-        <Section id="setup" title="Setup" eyebrow="How it was measured">
-          <KeyValueGrid items={entry.setup} />
-        </Section>
-      ) : null}
+        <div className="min-w-0 space-y-16">
+          {entry.inShort?.length || entry.abstract?.length ? (
+            <section className="space-y-6">
+              <SectionHead n={number("summary")} id="summary" kicker="Summary" title="In short" />
+              {entry.inShort?.length ? (
+                <ol className="grid gap-3 md:grid-cols-3">
+                  {entry.inShort.map((line, i) => (
+                    <li key={line} className="rounded-xl border border-primary/25 bg-primary/5 p-4">
+                      <span className="num text-xs font-bold text-primary">{i + 1}</span>
+                      <p className="mt-1.5 text-sm leading-relaxed">{line}</p>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              {entry.abstract?.length ? (
+                <div className="max-w-[68ch] space-y-4 text-[0.9375rem] leading-[1.75] text-muted-foreground">
+                  {entry.abstract.map((p) => (
+                    <p key={p}>{p}</p>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
-      <Section
-        id="points"
-        title="Every point"
-        eyebrow={`${entry.unit}, base against this branch`}
-        aside={`${entry.points.filter((p) => p.fits !== false).length} measured`}
-      >
-        <div className="space-y-5">
-          <div>
-            <PointsChart entry={entry} />
-            <ChartLegend />
-          </div>
-          <PointsTable entry={entry} />
-        </div>
-      </Section>
+          <section className="space-y-6">
+            <SectionHead
+              n={number("results")}
+              id="results"
+              kicker="Results"
+              title={`${formatSpeedup(gain)} over the row, faster at every point`}
+              lead={entry.runNotes?.join(" ")}
+            />
+            <Figure
+              n={fig()}
+              title={`Speedup at each point: ${formatSpeedup(Math.min(...speedups))} to ${formatSpeedup(Math.max(...speedups))}`}
+              caption={`Each dot is this branch's ${entry.unit} over the base's at one point of ${entry.row}, the median of 3 interleaved launches per side. The bottom bar is the kit's row gain, the geometric mean over the points both sides fit. Hover a dot for both rates.`}
+            >
+              <SpeedupDots entry={entry} />
+            </Figure>
+            <Details summary="The kit's table: rates, peak memory and every check per point">
+              <PointsTable entry={entry} />
+            </Details>
+          </section>
 
-      <Section
-        id="phases"
-        title="Where the time goes"
-        eyebrow="Phases"
-        aside={`one launch at ${entry.phasePoint ?? entry.points[0]?.label}`}
-      >
-        <div className="space-y-5">
-          <PhaseTable entry={entry} />
-          <PhaseChart entry={entry} />
-          <PhaseNotes entry={entry} />
-          {entry.launches?.length ? (
-            <>
-              <div className="space-y-2 pt-2">
-                <h3 className="text-sm font-semibold">Every point, one launch each</h3>
-                <LaunchTable entry={entry} />
-              </div>
-              <div className="pt-2">
-                <h3 className="text-sm font-semibold">
-                  End to end against the steps' share of a launch
-                </h3>
+          <section className="space-y-6">
+            <SectionHead
+              n={number("time")}
+              id="time"
+              kicker="Phases"
+              title="Where the time goes"
+              lead={
+                launches.length
+                  ? `A launch is start-up followed by training steps. The kit scores the steps; a run also pays the start-up, so this page reports both. Over the row a whole launch runs ${formatSpeedup(launchGain(entry) ?? 1)} faster, from ${formatSpeedup(Math.min(...wholes))} to ${formatSpeedup(Math.max(...wholes))} by point.`
+                  : "The phases of one measured run, base against this branch."
+              }
+            />
+            {entry.anatomy?.length ? (
+              <Figure
+                n={fig()}
+                title={entry.anatomyTitle ?? "One launch, phase by phase"}
+                caption={entry.anatomyCaption}
+              >
+                <LaunchAnatomy anatomy={entry.anatomy} />
+              </Figure>
+            ) : null}
+            {launches.length ? (
+              <Figure
+                n={fig()}
+                title={`Every point: start-up ${formatSpeedup(startupGain(entry))} faster, steps ${formatSpeedup(gain)}, the launch ${formatSpeedup(launchGain(entry) ?? 1)}`}
+                caption="Medians of three launches per side in the same job. Start-up runs from the process start to the end of step 1; training steps are every step after it. Where steps are short, start-up is most of the launch, and its own speedup decides the total."
+              >
+                <LaunchBars entry={entry} />
+              </Figure>
+            ) : null}
+            {launches.length ? (
+              <Figure
+                n={fig()}
+                title="The longer the steps, the closer a launch gets to the step speedup"
+                caption="With p the steps' share of a base launch, s the step speedup and a the start-up speedup, a launch speeds up by 1 / ((1 − p) / a + p / s). The dashed curve holds start-up fixed (a = 1), which is all a step-only change earns; the solid curve uses this branch's measured a and s; the dots are the measured launches."
+              >
                 <EndToEndChart entry={entry} />
-                <Caption>
-                  A launch is start-up followed by training steps. With p the steps' share of a base
-                  launch, s the step speedup and a the start-up speedup, the whole launch speeds up
-                  by 1 / ((1 − p) / a + p / s). The dashed curve keeps start-up unchanged (a = 1),
-                  which is what a step-only change earns; the solid curve uses this branch's
-                  measured a and s; the dots are the measured launches. Short launches are mostly
-                  start-up, so start-up work lifts the left of the chart, where step work alone
-                  earns least.
-                </Caption>
+              </Figure>
+            ) : null}
+            <Details summary={`Exact seconds per phase${launches.length ? " and per point" : ""}`}>
+              <div className="space-y-5">
+                <PhaseTable entry={entry} />
+                <PhaseNotes entry={entry} />
+                {launches.length ? <LaunchTable entry={entry} /> : null}
               </div>
-            </>
-          ) : null}
-        </div>
-      </Section>
+            </Details>
+          </section>
 
-      {entry.ladder ? (
-        <Section id="ladder" title="How the gain was built" eyebrow="Full rows, in order">
-          <div className="space-y-6">
-            <LadderBars ladder={entry.ladder} />
-            <div>
-              <LadderChart ladder={entry.ladder} />
-              <Caption>{entry.ladder.caption}</Caption>
+          <section className="space-y-6">
+            <SectionHead
+              n={number("how")}
+              id="how"
+              kicker="Mechanism"
+              title="How it works"
+              lead={`${entry.changes.length} changes, each aimed at one cost of the base run. The drawing shows where each acts; the cards below say what it costs on the base, what changed, what it does to the numbers and what it measured.`}
+            />
+            {entry.diagram ? (
+              <Figure n={fig()} title="Where each change acts" caption={entry.diagramCaption}>
+                <Diagram kind={entry.diagram} />
+              </Figure>
+            ) : null}
+            <div className="space-y-4">
+              {entry.changes.map((change, index) => (
+                <ChangeCard key={change.what} change={change} index={index} />
+              ))}
             </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Stage</TableHead>
-                  <TableHead className="text-right">Row gain</TableHead>
-                  <TableHead>Measured on</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entry.ladder.stages.map((stage) => (
-                  <TableRow key={stage.label}>
-                    <TableCell className="font-medium">{stage.label}</TableCell>
-                    <TableCell className="num text-right">{formatSpeedup(stage.gain)}</TableCell>
-                    <TableCell className="text-muted-foreground">{stage.source}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Section>
-      ) : null}
+            {entry.extras?.length ? (
+              <div className="space-y-2">
+                <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  Also on this branch
+                </p>
+                <BulletList items={entry.extras} />
+              </div>
+            ) : null}
+          </section>
 
-      <Section id="mechanism" title="What changed" eyebrow="Mechanism">
-        <div className="space-y-4">
-          {entry.diagram ? (
-            <div>
-              <Diagram kind={entry.diagram} />
-              {entry.diagramCaption ? <Caption>{entry.diagramCaption}</Caption> : null}
-            </div>
+          {entry.ladder ? (
+            <section className="space-y-6">
+              <SectionHead
+                n={number("built")}
+                id="built"
+                kicker="Ablation"
+                title="How the gain was built"
+                lead="Each stage below is a full kit row, measured as the branch grew. The gains multiply: each bar is the factor its stage added over the one before."
+              />
+              <Figure
+                n={fig()}
+                title={`${entry.ladder.stages.length} stages multiply to ${formatSpeedup(entry.ladder.stages[entry.ladder.stages.length - 1]?.gain ?? gain)}`}
+                caption={entry.ladder.stages.map((s) => `${s.label}: ${s.source}.`).join(" ")}
+              >
+                <Waterfall ladder={entry.ladder} />
+              </Figure>
+              <Figure
+                n={fig()}
+                title="Which points each stage moved"
+                caption={entry.ladder.caption}
+              >
+                <LadderChart ladder={entry.ladder} />
+              </Figure>
+            </section>
           ) : null}
-          {entry.changes.map((change, index) => (
-            <ChangeBlock key={change.what} change={change} index={index} />
-          ))}
-        </div>
-        {entry.extras?.length ? (
-          <div className="mt-5 max-w-[68ch] space-y-2">
-            <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Also on this branch
-            </p>
-            <BulletList items={entry.extras} />
-          </div>
-        ) : null}
-      </Section>
 
-      {hasPlan ? (
-        <Section id="memory" title="Memory and the checkpointing plan" eyebrow="Peak allocated GiB">
-          <div className="space-y-5">
-            {entry.memoryNote ? (
-              <p className="max-w-[68ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-                {entry.memoryNote}
+          {hasPlan ? (
+            <section className="space-y-6">
+              <SectionHead
+                n={number("memory")}
+                id="memory"
+                kicker="Memory"
+                title="Memory saved is spent on recomputing less"
+                lead={entry.memoryNote}
+              />
+              <Figure
+                n={fig()}
+                title={entry.memoryTitle ?? "Peak memory per point"}
+                legend={
+                  <Swatches
+                    items={[
+                      { label: "base", color: "var(--chart-2)" },
+                      { label: "this branch", color: "var(--chart-1)" },
+                    ]}
+                  />
+                }
+                caption={`Peak allocated GiB per point, both sides. The right column is how many of the 52 layers the checkpointing plan kept out of a checkpoint on this branch; the base keeps none.${entry.memoryBudget ? ` The dashed line is the plan's budget, about ${entry.memoryBudget} GiB.` : ""}`}
+              >
+                <MemoryDumbbell entry={entry} budget={entry.memoryBudget} />
+              </Figure>
+            </section>
+          ) : null}
+
+          <section className="space-y-6">
+            <SectionHead
+              n={number("correctness")}
+              id="correctness"
+              kicker="Numerics"
+              title="Correctness"
+              lead="Speed counts only if the model trains the same. The kit runs both sides on the same batches, checks every repeat's losses against the base's, and fails the point if one leaves its band."
+            />
+            {entry.lossGap ? (
+              <Figure n={fig()} title={entry.lossGap.title} caption={entry.lossGap.caption}>
+                <LossGapChart gap={entry.lossGap} />
+              </Figure>
+            ) : null}
+            {entry.lossCurve ? (
+              <Figure
+                n={fig()}
+                title={`The two loss curves at ${entry.lossCurve.point} lie on top of each other`}
+                caption="Loss at every step of one launch, the median over three launches per side."
+              >
+                <LossChart curve={entry.lossCurve} />
+              </Figure>
+            ) : null}
+            {entry.numerics?.length ? (
+              <Details summary="Step-1 and mean loss at every point">
+                <div className="space-y-3">
+                  <NumericsTable rows={entry.numerics} />
+                  {entry.numericsNote ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {entry.numericsNote}
+                    </p>
+                  ) : null}
+                </div>
+              </Details>
+            ) : null}
+            <div className={correctness ? "rounded-xl border border-border bg-card p-5" : ""}>
+              <h3 className="mb-3 text-sm font-semibold">Differences from the base</h3>
+              <BulletList items={entry.differences} />
+            </div>
+          </section>
+
+          {entry.headroom?.length ? (
+            <section className="space-y-6">
+              <SectionHead
+                n={number("headroom")}
+                id="headroom"
+                kicker="Next"
+                title="What is left"
+              />
+              <BulletList items={entry.headroom} />
+            </section>
+          ) : null}
+
+          <section className="space-y-6">
+            <SectionHead
+              n={number("reproduce")}
+              id="reproduce"
+              kicker="Commands"
+              title="Reproduce it"
+            />
+            <CommandList commands={entry.reproduce} />
+            {entry.reproduceNote ? (
+              <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
+                {entry.reproduceNote}
               </p>
             ) : null}
-            <MemoryChart entry={entry} />
-            <PlanTable entry={entry} />
-          </div>
-        </Section>
-      ) : null}
-
-      <Section id="correctness" title="Correctness" eyebrow="Numerics">
-        <div className="space-y-5">
-          {entry.lossCurve ? (
-            <div>
-              <h3 className="text-sm font-semibold">Loss at every step, {entry.lossCurve.point}</h3>
-              <LossChart curve={entry.lossCurve} />
-              <Caption>
-                Median over three launches per side. The two curves overlap to within a few
-                thousandths.
-              </Caption>
-            </div>
-          ) : null}
-          {entry.numerics?.length ? (
-            <div className="space-y-2">
-              <NumericsTable rows={entry.numerics} />
-              {entry.numericsNote ? <Caption>{entry.numericsNote}</Caption> : null}
-            </div>
-          ) : null}
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">Differences from the base</h3>
-            <BulletList items={entry.differences} />
-          </div>
-        </div>
-      </Section>
-
-      {entry.headroom?.length ? (
-        <Section id="headroom" title="What is left" eyebrow="Remaining time in the step">
-          <BulletList items={entry.headroom} />
-        </Section>
-      ) : null}
-
-      <Section id="reproduce" title="How to reproduce" eyebrow="Commands">
-        <div className="space-y-4">
-          <CommandList commands={entry.reproduce} />
-          {entry.reproduceNote ? (
-            <p className="max-w-[68ch] text-sm leading-relaxed text-muted-foreground">
-              {entry.reproduceNote}
+            <p className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <Badge variant="outline">branch {entry.branch}</Badge>
+              <Badge variant="outline">base {entry.baseRef}</Badge>
             </p>
-          ) : null}
-          <p className="flex flex-wrap gap-2 pt-2 text-xs text-muted-foreground">
-            <Badge variant="outline">branch {entry.branch}</Badge>
-            <Badge variant="outline">base {entry.baseRef}</Badge>
-          </p>
-        </div>
-      </Section>
+          </section>
 
-      <Section id="limits" title="Platforms, dependencies and limits" eyebrow="Context">
-        <div className="space-y-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Platform</TableHead>
-                <TableHead>What we used it for</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entry.platforms.map((platform) => (
-                <TableRow key={platform.name}>
-                  <TableCell className="whitespace-nowrap align-top font-medium">
-                    {platform.name}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{platform.use}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">What it builds on</h3>
-            <BulletList items={entry.buildsOn} />
-          </div>
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">Limits</h3>
-            <BulletList items={entry.limits} />
-          </div>
-        </div>
-      </Section>
+          <section className="space-y-8">
+            <SectionHead
+              n={number("appendix")}
+              id="appendix"
+              kicker="Appendix"
+              title="Setup, terms and limits"
+            />
+            {entry.setup?.length ? (
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold">How it was measured</h3>
+                <KeyValueGrid items={entry.setup} />
+              </div>
+            ) : null}
+            {entry.glossary?.length ? (
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold">Terms</h3>
+                <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                  {entry.glossary.map((g) => (
+                    <div key={g.term}>
+                      <dt className="text-sm font-medium">{g.term}</dt>
+                      <dd className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                        {g.meaning}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ) : null}
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold">Platforms used</h3>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Platform</TableHead>
+                    <TableHead>What we used it for</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {entry.platforms.map((platform) => (
+                    <TableRow key={platform.name}>
+                      <TableCell className="whitespace-nowrap align-top font-medium">
+                        {platform.name}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{platform.use}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="grid gap-8 md:grid-cols-2">
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold">What it builds on</h3>
+                <BulletList items={entry.buildsOn} />
+              </div>
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold">Limits</h3>
+                <BulletList items={entry.limits} />
+              </div>
+            </div>
+          </section>
 
-      <nav className="border-t border-border pt-6 text-sm">
-        <Link to="/" className="underline underline-offset-4 hover:text-primary">
-          All nine entries
-        </Link>
-      </nav>
+          <nav className="border-t border-border pt-6 text-sm">
+            <Link to="/" className="underline underline-offset-4 hover:text-primary">
+              All nine entries
+            </Link>
+          </nav>
+        </div>
+      </div>
     </article>
   );
 }

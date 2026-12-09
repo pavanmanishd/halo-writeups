@@ -43,7 +43,12 @@ export function PointsChart({ entry }: { entry: OptEntry }) {
       className="w-full"
     >
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }} barGap={2}>
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+          barGap={2}
+        >
           <CartesianGrid horizontal={false} stroke="var(--border)" />
           <XAxis
             type="number"
@@ -76,8 +81,18 @@ export function PointsChart({ entry }: { entry: OptEntry }) {
               return first ? (first.payload as { full: string }).full : "";
             }}
           />
-          <Bar dataKey="base" fill="var(--chart-2)" radius={[0, 2, 2, 0]} isAnimationActive={false} />
-          <Bar dataKey="ours" fill="var(--chart-1)" radius={[0, 2, 2, 0]} isAnimationActive={false} />
+          <Bar
+            dataKey="base"
+            fill="var(--chart-2)"
+            radius={[0, 2, 2, 0]}
+            isAnimationActive={false}
+          />
+          <Bar
+            dataKey="ours"
+            fill="var(--chart-1)"
+            radius={[0, 2, 2, 0]}
+            isAnimationActive={false}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>

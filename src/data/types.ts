@@ -102,6 +102,32 @@ export interface NumericsRow {
 
 export type DiagramKind = "glimmer-layer" | "grpo-step";
 
+/** One launch split into phases, in seconds; the last phase is the training steps. */
+export interface Anatomy {
+  point: string;
+  base: { label: string; seconds: number }[];
+  ours: { label: string; seconds: number }[];
+}
+
+/** This branch's loss minus the base's at every step, and the band it is judged against. */
+export interface LossGap {
+  point: string;
+  title: string;
+  mode: "relative" | "absolute";
+  gap: number[];
+  lo: number[];
+  hi: number[];
+  bandLabel: string;
+  domain?: [number, number];
+  caption: string;
+}
+
+export interface Kpi {
+  value: string;
+  label: string;
+  detail: string;
+}
+
 export interface Platform {
   name: string;
   use: string;
@@ -120,6 +146,12 @@ export interface OptEntry {
   title: string;
   /** Opening paragraphs: the problem, the approach and the result. */
   abstract?: string[];
+  /** Three sentences a reader takes away if they read nothing else. */
+  inShort?: string[];
+  /** Headline numbers, the first one largest. */
+  kpis?: Kpi[];
+  /** Plain-language meanings of the terms the page uses. */
+  glossary?: { term: string; meaning: string }[];
   /** How and where it was measured, as label/value rows. */
   setup?: { label: string; value: string }[];
   /** Model id from the row. */
@@ -168,6 +200,14 @@ export interface OptEntry {
   numericsNote?: string;
   /** What is still on the table, from the profile. */
   headroom?: string[];
+  /** One launch phase by phase, at one or more points. */
+  anatomy?: Anatomy[];
+  anatomyTitle?: string;
+  anatomyCaption?: string;
+  lossGap?: LossGap;
+  memoryTitle?: string;
+  /** The checkpointing plan's memory budget, drawn on the memory chart. */
+  memoryBudget?: number;
   /** What the branch adds on top, beyond the headline change. */
   extras?: string[];
   differences: string[];

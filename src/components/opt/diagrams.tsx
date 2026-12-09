@@ -437,7 +437,7 @@ function GrpoStep() {
 
 export function Diagram({ kind }: { kind: DiagramKind }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card p-3 sm:p-4">
+    <div className="overflow-x-auto">
       <div className="min-w-[640px]">
         {kind === "glimmer-layer" ? <GlimmerLayer /> : <GrpoStep />}
       </div>

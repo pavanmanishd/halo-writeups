@@ -290,13 +290,71 @@ const phaseLaunch = launches[4]!;
 export const optMeta: OptEntry = {
   slug: "opt-meta",
   track: "optimization",
-  title: "Muse Glimmer 30B LoRA SFT step time",
+  title: "Muse Glimmer 30B LoRA: training steps 1.93x faster on one H200",
   model: "meta-models/Muse-Glimmer-30B",
   row: "muse-glimmer-30b-sft-lora-1gpu",
   category: "sft-step-time",
   hardware: "1× H200",
   summary:
-    "Six switches on one H200: an e4m3 frozen base, a loss on the supervised positions only, packed LoRA, an exact checkpointing plan, the norm weight in the run's dtype and a shorter start-up. Training steps run 1.93x faster over the row and a whole launch 1.43x, with every kit check passing.",
+    "Only the adapters train, so we stopped paying for the frozen 30B base as if it did: its matmuls run in 8-bit, the loss skips unlabeled positions, and the memory that frees buys back recomputation. Every kit check passes at every point.",
+  kpis: [
+    {
+      value: "1.93x",
+      label: "Training steps",
+      detail: "Row gain over 9 points: 2,289 → 4,418 tokens/s/GPU",
+    },
+    {
+      value: "1.43x",
+      label: "Whole launch",
+      detail: "Start-up plus 25 steps, geometric mean over the row",
+    },
+    {
+      value: "32k",
+      label: "New point that fits",
+      detail: "Out of memory on the base; 3,832 tokens/s here",
+    },
+    {
+      value: "0.5%",
+      label: "Largest loss gap",
+      detail: "Per step at 4k × 5, where the kit allows 5%",
+    },
+  ],
+  inShort: [
+    "The frozen base runs its matmuls in e4m3 from one 8-bit copy, and the loss is computed only where a label exists, so the 202k-wide logits are never built.",
+    "The memory this frees goes to a checkpointing plan that recomputes fewer layers: none at all at 1k, 2k and 4k batch 1, which is where the step gains most.",
+    "Every kit check passes on every repeat. Step by step the loss stays within 0.5% of the base's, a tenth of what the kit allows.",
+  ],
+  glossary: [
+    {
+      term: "LoRA",
+      meaning:
+        "Low-rank adapters: small trainable matrices added beside frozen weights. Only they and their optimizer state train.",
+    },
+    {
+      term: "e4m3",
+      meaning:
+        "An 8-bit floating-point format with 4 exponent and 3 mantissa bits. Hopper GPUs multiply it at twice the bf16 rate.",
+    },
+    {
+      term: "Activation checkpointing",
+      meaning:
+        "Dropping a layer's activations after the forward pass and recomputing them in the backward: less memory, more compute.",
+    },
+    {
+      term: "Row gain",
+      meaning:
+        "The kit's score: the geometric mean, over the row's points, of this branch's throughput over the base's.",
+    },
+    {
+      term: "Start-up",
+      meaning:
+        "Process start to the end of step 1: imports, config, weight load, trainer setup and the first step.",
+    },
+    {
+      term: "Whole launch",
+      meaning: "Start-up plus every training step of one launch, here 25 steps.",
+    },
+  ],
   abstract: [
     "LoRA fine-tuning of Muse Glimmer 30B on one H200 is bound by the frozen base. Only the adapters train, yet the base step runs every frozen projection as bf16 GEMMs forward and backward, builds 202k-wide logits for positions that carry no label, recomputes all 52 layers whatever memory is free, and spends about 50 s in start-up before step 1 is done.",
     "This branch adds six switches, each aimed at one of those costs. The frozen weights run in e4m3 with power-of-two row scales, so one copy serves the forward and the input gradient. The loss runs only on supervised positions, in chunks, so the full logits never exist. Adapters that read the same input share one GEMM. A checkpointing plan spends the memory those changes free on leaving layers out of a checkpoint. The centred norm weight is held in bf16. Start-up imports less and streams the weights.",
@@ -422,6 +480,26 @@ export const optMeta: OptEntry = {
         "Imports 26.8 → 20.0 s on Modal. On a Hugging Face H200 with a local disk the weight load went from 9.6 s to 3-6 s and start-up from 35.3 s to 31.5 s at 4k × 1. On Modal's network volume the streamed read is slower than from_pretrained (13-15 s against 10 s), which is why start-up there gained only 1.08x.",
     },
   ],
+  anatomy: [
+    {
+      point: "seq 4k, batch 1",
+      base: [
+        { label: "Imports", seconds: 26.8 },
+        { label: "Config and weights", seconds: 14.4 },
+        { label: "Setup and step 1", seconds: 8.3 },
+        { label: "Steps 2-25", seconds: 41.9 },
+      ],
+      ours: [
+        { label: "Imports", seconds: 20.1 },
+        { label: "Config and weights", seconds: 16.8 },
+        { label: "Setup and step 1", seconds: 8.8 },
+        { label: "Steps 2-25", seconds: 19.9 },
+      ],
+    },
+  ],
+  anatomyTitle: "At 4k, batch 1: steps take half the time, imports 7 s less, weights 2 s more",
+  anatomyCaption:
+    "One launch per side, the repeat whose start-up is the median, split at its log lines. Imports run from the process start to the first log line. The weight load is slower on this branch on Modal's network volume (13 s against 10 s); on a local disk it took 3-6 s against 9.6 s.",
   diagram: "glimmer-layer",
   diagramCaption:
     "One decoder layer and the head on this branch. Numbered boxes are the changes below; plain boxes run as on the base. The stack on the right is the plan at 4k, batch 5: the top 9 layers keep their activations and the other 43 are recomputed in the backward.",
@@ -431,8 +509,31 @@ export const optMeta: OptEntry = {
     pointLabels,
     stages,
   },
+  memoryTitle: "Peaks rise where memory was free and fall where the base was at its limit",
+  memoryBudget: 113,
   memoryNote:
     "Each switch that saves memory feeds the checkpointing plan, which spends what was freed on leaving more layers out of a checkpoint. So peaks rise toward the plan's budget of about 113 GiB where the base sat low, and fall where the base sat at its limit. At 4k × 5 the base peaks at 125.3 GiB with every layer checkpointed; this branch peaks at 103.3 GiB with 9 layers left out. At 32k the base runs out of memory; this branch fits at 96.9 GiB with 4 layers left out.",
+  lossGap: {
+    point: "seq 4k, batch 5",
+    title: "At 4k, batch 5 the loss gap stays under 0.6% at every step; the kit allows 5%",
+    mode: "relative",
+    gap: [
+      0.021, -0.534, -0.023, 0.106, 0.14, -0.069, 0.047, 0.191, 0.158, 0.089, 0.104, 0.051, 0.165,
+      0.073, -0.033, 0.178, 0.055, 0.273, 0.119, 0.185, 0.033, 0.01, 0.15, 0.0, 0.188,
+    ],
+    lo: [
+      -1.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0,
+      -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0, -5.0,
+    ],
+    hi: [
+      1.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0,
+      5.0, 5.0, 5.0, 5.0, 5.0, 5.0,
+    ],
+    bandLabel: "the kit's band",
+    domain: [-6, 6],
+    caption:
+      "This branch's loss minus the base's at every step, as a percentage of the base's, medians over three launches per side. The shaded band is what the kit's checks allow: 1% at step 1 and at least 5% of the base's loss from step 2. Every repeat at every point stayed inside it.",
+  },
   lossCurve,
   numerics,
   numericsNote:

@@ -6,8 +6,15 @@ const checks = ["finite_loss", "batch_digests", "step1_loss", "loss_mean"].map((
 }));
 
 const points: OptPoint[] = [
-  { label: "seq 6k, batch 1", base: 4.37, ours: 11.8, peakBase: 31.5, peakOurs: 30.1, checks },
-  { label: "seq 6k, batch 8", base: 11.4, ours: 23.5, peakBase: 31.6, peakOurs: 31.5, checks },
+  { label: "seq 6k, batch 1", base: 4.3749, ours: 11.7994, peakBase: 31.5, peakOurs: 30.1, checks },
+  {
+    label: "seq 6k, batch 8",
+    base: 11.3634,
+    ours: 23.5156,
+    peakBase: 31.6,
+    peakOurs: 31.5,
+    checks,
+  },
 ];
 
 const launches: Launch[] = [
@@ -98,7 +105,7 @@ const phaseLaunch = launches[0]!;
 export const optHf: OptEntry = {
   slug: "opt-hf",
   track: "optimization",
-  title: "Offline GRPO on Qwen3-4B step time",
+  title: "Qwen3-4B offline GRPO: steps 2.36x faster, start-up 12-15 s shorter",
   model: "Qwen/Qwen3-4B-Instruct-2507",
   row: "qwen3-4b-offline-grpo-1gpu",
   category: "other",
@@ -134,7 +141,64 @@ export const optHf: OptEntry = {
     { label: "Cost", value: "About 50 min of one H200 for the full row" },
   ],
   summary:
-    "Offline GRPO's step is per-row attention and the optimizer's launch. One varlen attention call per packed batch, batch-1 steps replayed from CUDA graphs and a grouped AdamW launch make the steps 2.36x faster over the row, and three start-up changes take 12-15 s off every launch.",
+    "At one row per step the GPU waits on kernel launches, and at eight it runs attention eight times. We replay the one-row step from a CUDA graph, pack the eight rows into one attention call, and cut start-up work the row never needed.",
+  kpis: [
+    {
+      value: "2.36x",
+      label: "Training steps",
+      detail: "Row gain over 2 points: 7.05 → 16.7 samples/s/GPU",
+    },
+    {
+      value: "1.60x",
+      label: "Whole launch",
+      detail: "Start-up plus 100 steps, geometric mean over the row",
+    },
+    {
+      value: "−13 s",
+      label: "Start-up per launch",
+      detail: "54.6 → 42.7 s at batch 1, 54.7 → 40.0 s at batch 8",
+    },
+    {
+      value: "40 ms",
+      label: "One replayed step",
+      detail: "Against 250 ms eager, with equal loss and gradient norm",
+    },
+  ],
+  inShort: [
+    "At batch 1 the whole forward and backward replays from one CUDA graph, so a step costs one launch instead of thousands: 2.70x.",
+    "At batch 8 the rows of a micro-batch run as one variable-length FlashAttention 3 call instead of eight padded ones: 2.07x.",
+    "Start-up loses 12-15 s: no worker pools forked after CUDA init, one batched tokenizer call, fewer imports. A whole launch runs 1.60x faster.",
+  ],
+  glossary: [
+    {
+      term: "Offline GRPO",
+      meaning:
+        "Group-relative policy optimization on completions generated and scored ahead of time, so training never waits on generation.",
+    },
+    {
+      term: "CUDA graph",
+      meaning: "A recorded sequence of GPU kernels that replays with one launch from the CPU.",
+    },
+    {
+      term: "Varlen attention",
+      meaning:
+        "Attention over several sequences packed end to end into one, with their boundaries passed as offsets so none attends across another.",
+    },
+    {
+      term: "Row gain",
+      meaning:
+        "The kit's score: the geometric mean, over the row's points, of this branch's throughput over the base's.",
+    },
+    {
+      term: "Start-up",
+      meaning:
+        "Process start to the end of step 1: imports, model load, dataset preparation, trainer setup and the first step.",
+    },
+    {
+      term: "Whole launch",
+      meaning: "Start-up plus every training step of one launch, here 100 steps.",
+    },
+  ],
   unit: "samples/s/GPU",
   pointNoun: "sequence length and batch",
   branch: "opt-hf-final",
@@ -232,6 +296,41 @@ export const optHf: OptEntry = {
       effect: "Imports 21.5 → 18.4 s in the Halo image.",
     },
   ],
+  anatomy: [
+    {
+      point: "seq 6k, batch 1",
+      base: [
+        { label: "Imports", seconds: 26.8 },
+        { label: "Config and weights", seconds: 3.7 },
+        { label: "Setup and step 1", seconds: 24.1 },
+        { label: "Steps 2-100", seconds: 23.1 },
+      ],
+      ours: [
+        { label: "Imports", seconds: 20.8 },
+        { label: "Config and weights", seconds: 3.7 },
+        { label: "Setup and step 1", seconds: 18.3 },
+        { label: "Steps 2-100", seconds: 8.4 },
+      ],
+    },
+    {
+      point: "seq 6k, batch 8",
+      base: [
+        { label: "Imports", seconds: 26.3 },
+        { label: "Config and weights", seconds: 3.0 },
+        { label: "Setup and step 1", seconds: 25.3 },
+        { label: "Steps 2-100", seconds: 69.6 },
+      ],
+      ours: [
+        { label: "Imports", seconds: 20.9 },
+        { label: "Config and weights", seconds: 3.7 },
+        { label: "Setup and step 1", seconds: 15.4 },
+        { label: "Steps 2-100", seconds: 33.7 },
+      ],
+    },
+  ],
+  anatomyTitle: "Steps shrink 2-3x and every start-up phase but the weight load gets shorter",
+  anatomyCaption:
+    "One launch per side and point, the repeat whose start-up is the median, split at its log lines. At batch 1, this branch's step 1 includes about 4 s of CUDA-graph capture; every later step replays the graph.",
   diagram: "grpo-step",
   diagramCaption:
     "The step at batch 1 and at batch 8, and the start-up, on the base (left) and on this branch (right). Numbered boxes are the changes below.",
@@ -240,6 +339,49 @@ export const optHf: OptEntry = {
       "Speedup at each point after each stage, as full kit rows with 3 repeats per side on one H200. The first three ran against base e4048dd7 and the last against f08583f6, the competition's base. Packing makes batch 8; the replayed step makes batch 1. The last stage leaves the step where it was and takes 12-15 s off start-up, which shows in the whole-launch gain, not here.",
     pointLabels: points.map((p) => p.label),
     stages,
+  },
+  lossGap: {
+    point: "seq 6k, batch 8",
+    title:
+      "At batch 8 the loss gap stays inside the base's own run-to-run spread at 61 of 100 steps",
+    mode: "absolute",
+    gap: [
+      0.0002, -0.0002, 0.0002, 0.0001, -0.0002, 0.0001, 0.0001, -0.0002, -0.0001, -0.0001, 0.0001,
+      -0.0001, -0.0001, 0.0001, 0.0003, -0.0001, -0.0006, 0.0005, 0.0, 0.0003, 0.0, 0.0002, 0.0,
+      0.0001, 0.0006, -0.0004, 0.0004, 0.0002, 0.0004, -0.0006, -0.0004, 0.0004, 0.0012, -0.0,
+      0.0005, -0.0, 0.0002, 0.0006, -0.0001, 0.0009, -0.0002, -0.0004, 0.0008, -0.0009, 0.0018,
+      0.0004, -0.0006, 0.0009, -0.0007, -0.0011, -0.0002, 0.0019, -0.0008, 0.0016, 0.0012, 0.0019,
+      0.0002, 0.0003, -0.0011, 0.0005, -0.0012, -0.0008, 0.0006, 0.0004, -0.0002, -0.0005, -0.0001,
+      -0.0003, 0.0, -0.0004, -0.001, -0.001, -0.0073, -0.0008, 0.0033, 0.002, 0.0012, -0.001, 0.001,
+      -0.0006, -0.0001, -0.0028, 0.0016, -0.0006, -0.0018, 0.0008, 0.0038, 0.0238, -0.0099, 0.0173,
+      0.014, 0.0167, -0.0069, 0.0077, 0.0022, 0.0029, 0.0141, 0.0068, 0.0097, -0.0001,
+    ],
+    lo: [
+      0.0, -0.0001, -0.0001, -0.0002, -0.0002, -0.0, -0.0001, -0.0002, -0.0001, -0.0001, -0.0003,
+      -0.0002, -0.0004, -0.0003, -0.0, -0.0005, -0.0009, -0.0001, -0.0002, -0.0, -0.0003, -0.0001,
+      -0.0002, -0.0004, -0.0004, -0.0009, -0.0004, -0.0006, -0.0, -0.002, -0.0003, -0.0001, -0.0002,
+      -0.0001, -0.0009, -0.0002, -0.0003, -0.0003, -0.0007, -0.0003, -0.0003, -0.001, -0.0004,
+      -0.0023, -0.0018, -0.0004, -0.0003, -0.0006, -0.0, -0.0024, -0.0004, -0.0005, -0.0016,
+      -0.0021, -0.0011, -0.0004, -0.0005, -0.0011, -0.0002, -0.0015, -0.0011, -0.002, -0.0001,
+      -0.0003, -0.0, -0.0004, -0.0001, -0.0026, -0.0004, -0.0008, -0.0009, -0.0014, -0.0148,
+      -0.0002, -0.0, -0.0001, -0.0004, -0.0018, -0.0005, -0.0009, -0.0042, -0.0111, -0.0034,
+      -0.0014, -0.0015, -0.0027, -0.0013, -0.0158, -0.0221, -0.0, -0.0158, -0.0077, -0.0035,
+      -0.0048, -0.0054, -0.0106, -0.006, -0.0014, -0.012, -0.0008,
+    ],
+    hi: [
+      0.0, 0.0001, 0.0004, 0.0, 0.0, 0.0001, 0.0, 0.0, 0.0, 0.0001, 0.0001, 0.0, 0.0001, 0.0001,
+      0.0005, 0.0003, 0.0001, 0.0, 0.0001, 0.0005, 0.0, 0.0004, 0.0, 0.0, 0.0005, 0.0001, 0.0005,
+      0.0002, 0.0002, 0.0, 0.0003, 0.0005, 0.0002, 0.0018, 0.0004, 0.0004, 0.0001, 0.0001, 0.0006,
+      0.0018, 0.0012, 0.0001, 0.0008, 0.0, 0.0003, 0.0, 0.0001, 0.0024, 0.0005, 0.0005, 0.0007,
+      0.0005, 0.0, 0.0015, 0.0019, 0.0028, 0.0005, 0.0013, 0.0011, 0.0002, 0.0004, 0.0015, 0.0029,
+      0.0001, 0.0007, 0.0006, 0.0003, 0.0004, 0.0006, 0.0018, 0.0012, 0.0008, 0.0001, 0.0001,
+      0.0011, 0.0052, 0.0005, 0.0001, 0.0081, 0.0003, 0.0007, 0.0023, 0.0029, 0.0051, 0.0009,
+      0.0032, 0.0044, 0.018, 0.0152, 0.0127, 0.0096, 0.0123, 0.0198, 0.0055, 0.0078, 0.0074, 0.0102,
+      0.0024, 0.0088, 0.0018,
+    ],
+    bandLabel: "the base's own spread",
+    caption:
+      "This branch's loss minus the base's at every step, medians over three launches per side. The shaded band is how far the base's own three launches sit from their median. The GRPO loss is a policy-gradient objective near zero, so absolute gaps are shown. The kit checks this row's step-1 loss (1%) and mean loss, and both passed on every repeat.",
   },
   lossCurve,
   numerics,

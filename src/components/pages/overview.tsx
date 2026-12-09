@@ -14,7 +14,7 @@ function EntryCard({ card }: { card: (typeof entryCards)[number] }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {card.track === "optimization" ? card.category ?? "optimization" : "post-training"}
+            {card.track === "optimization" ? (card.category ?? "optimization") : "post-training"}
           </p>
           <h3 className="mt-1 text-base font-semibold leading-tight group-hover:text-primary">
             {card.name}
@@ -26,6 +26,40 @@ function EntryCard({ card }: { card: (typeof entryCards)[number] }) {
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{card.what}</p>
       <p className="mt-3 truncate font-mono text-2xs text-muted-foreground">{card.row}</p>
+    </Link>
+  );
+}
+
+function FeaturedCard({ entry }: { entry: (typeof optEntries)[number] }) {
+  const kpis = entry.kpis ?? [];
+  return (
+    <Link
+      to="/$slug"
+      params={{ slug: entry.slug }}
+      className="group flex flex-col rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary/60"
+    >
+      <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+        {entry.category} · {entry.hardware}
+      </p>
+      <h3 className="mt-2 text-balance text-lg font-semibold leading-snug group-hover:text-primary">
+        {entry.title}
+      </h3>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{entry.summary}</p>
+      <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4">
+        {kpis.slice(0, 2).map((kpi, i) => (
+          <div key={kpi.label}>
+            <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+              {kpi.label}
+            </dt>
+            <dd
+              className={`num mt-1 text-3xl font-semibold leading-none tracking-tight ${i === 0 ? "text-primary" : ""}`}
+            >
+              {kpi.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-5 text-sm font-medium text-primary">Read the writeup →</p>
     </Link>
   );
 }
@@ -58,12 +92,33 @@ export function OverviewPage() {
         </dl>
         <div className="max-w-[68ch] space-y-3">
           {overview.paragraphs.map((paragraph) => (
-            <p key={paragraph.slice(0, 40)} className="text-sm leading-relaxed text-muted-foreground">
+            <p
+              key={paragraph.slice(0, 40)}
+              className="text-sm leading-relaxed text-muted-foreground"
+            >
               {paragraph}
             </p>
           ))}
         </div>
       </header>
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-lg font-semibold tracking-tight md:text-xl">
+            GPU training-step entries
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            full writeups with phases, ablations and correctness
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {optEntries
+            .filter((entry) => entry.kpis?.length)
+            .map((entry) => (
+              <FeaturedCard key={entry.slug} entry={entry} />
+            ))}
+        </div>
+      </section>
 
       <section className="space-y-4">
         <div className="flex items-baseline justify-between gap-4">
@@ -101,8 +156,8 @@ export function OverviewPage() {
               End to end
             </p>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              The base launch's seconds divided by ours, over the phases the kit times. A phase that was
-              not measured is shown as 1.00x rather than estimated.
+              The base launch's seconds divided by ours, over the phases the kit times. A phase that
+              was not measured is shown as 1.00x rather than estimated.
             </p>
           </div>
           <div className="space-y-1.5">
@@ -150,8 +205,7 @@ export function OverviewPage() {
               {entryCards.map((card) => (
                 <tr key={card.slug} className="border-b border-border">
                   <td className="py-2 pr-4">
-                    <Link className="hover:text-primary" to="/$slug"
-      params={{ slug: card.slug }}>
+                    <Link className="hover:text-primary" to="/$slug" params={{ slug: card.slug }}>
                       {card.name}
                     </Link>
                   </td>
@@ -170,8 +224,8 @@ export function OverviewPage() {
         <p className="flex flex-wrap items-center gap-2 pt-2 text-xs text-muted-foreground">
           <Badge variant="outline">{optEntries.length + ftEntries.length} writeups</Badge>
           <span>
-            Rows measured against base {optEntries[0]?.baseRef ?? "f08583f6"} on one H200 or 16 pinned
-            CPUs. Best row gain{" "}
+            Rows measured against base {optEntries[0]?.baseRef ?? "f08583f6"} on one H200 or 16
+            pinned CPUs. Best row gain{" "}
             {formatSpeedup(Math.max(...optEntries.map((entry) => rowGain(entry))))}.
           </span>
         </p>

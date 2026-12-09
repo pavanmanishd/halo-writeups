@@ -38,7 +38,7 @@ const BASE = "var(--chart-2)";
 const OURS = "var(--chart-1)";
 const seqColor = (index: number, count: number) => {
   const steps = count <= 2 ? [2, 4] : count === 3 ? [1, 3, 4] : [1, 2, 3, 4];
-  return `var(--seq-${steps[Math.min(index, steps.length - 1)]}))`;
+  return `var(--seq-${steps[Math.min(index, steps.length - 1)]})`;
 };
 
 function shortLabel(label: string) {
