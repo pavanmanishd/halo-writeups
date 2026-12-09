@@ -45,21 +45,19 @@ export function Figure({
   className?: string;
 }) {
   return (
-    <figure
-      className={cn("report-figure min-w-0 rounded-lg border border-border bg-card", className)}
-    >
-      <div className="grid min-w-0 gap-3 border-b border-border px-4 py-5 sm:px-6">
-        <div className="min-w-0">
-          <p className="text-2xs font-semibold uppercase tracking-widest text-primary">
-            Figure {n}
-          </p>
-          <p className="mt-1 text-[0.9375rem] font-semibold leading-snug">{title}</p>
+    <figure className={cn("report-figure min-w-0 space-y-3", className)}>
+      <div className="soft-panel min-w-0">
+        <div className="grid min-w-0 gap-3 px-5 pb-1 pt-6 sm:px-8 sm:pt-7">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-primary">Figure {n}</p>
+            <p className="display mt-1.5 text-[1.25rem] leading-snug text-foreground">{title}</p>
+          </div>
+          {legend ? <div className="pt-1">{legend}</div> : null}
         </div>
-        {legend ? <div className="pt-0.5">{legend}</div> : null}
+        <div className="figure-body min-w-0 px-5 pb-7 pt-5 sm:px-8 sm:pb-8">{children}</div>
       </div>
-      <div className="figure-body min-w-0 px-4 py-6 sm:px-6 sm:py-7">{children}</div>
       {caption ? (
-        <figcaption className="border-t border-border px-4 py-4 text-xs leading-[1.8] text-muted-foreground sm:px-6">
+        <figcaption className="max-w-[72ch] px-1 text-sm leading-[1.75] text-muted-foreground">
           {caption}
         </figcaption>
       ) : null}
@@ -91,24 +89,25 @@ export function KpiStrip({ items }: { items: { value: string; label: string; det
   return (
     <dl
       className={cn(
-        "report-kpis grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2",
+        "report-kpis soft-panel grid gap-y-6 px-6 py-7 sm:grid-cols-2 sm:gap-x-8 sm:px-8",
         items.length > 2 ? "lg:grid-cols-4" : "lg:grid-cols-2",
       )}
     >
       {items.map((item, index) => (
-        <div key={item.label} className="min-w-0 bg-card px-5 py-5 sm:px-6 sm:py-6">
-          <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {item.label}
-          </dt>
+        <div
+          key={item.label}
+          className={cn("min-w-0", index > 0 && "lg:border-l lg:border-border lg:pl-8")}
+        >
+          <dt className="kicker">{item.label}</dt>
           <dd
             className={cn(
-              "num mt-3 font-semibold leading-none",
-              index === 0 ? "text-4xl text-primary" : "text-3xl",
+              "display num mt-2 leading-none",
+              index === 0 ? "text-[2.75rem] text-primary" : "text-[2.25rem] text-foreground",
             )}
           >
             {item.value}
           </dd>
-          <dd className="mt-3 max-w-[34ch] text-xs leading-relaxed text-muted-foreground">
+          <dd className="mt-3 max-w-[30ch] text-sm leading-relaxed text-muted-foreground">
             {item.detail}
           </dd>
         </div>
@@ -694,11 +693,9 @@ export function ContentsRail({ items }: { items: { id: string; label: string }[]
         aria-expanded={open}
         aria-controls="report-contents-list"
         onClick={() => setOpen(!open)}
-        className="h-11 w-full justify-between rounded-lg border border-border bg-background px-4 lg:hidden"
+        className="h-11 w-full justify-between rounded-xl bg-surface px-4 lg:hidden"
       >
-        <span className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Contents
-        </span>
+        <span className="text-sm font-medium text-muted-foreground">On this page</span>
         <ChevronDown
           aria-hidden
           className={cn(
@@ -707,14 +704,12 @@ export function ContentsRail({ items }: { items: { id: string; label: string }[]
           )}
         />
       </Button>
-      <p className="mb-4 hidden text-2xs font-semibold uppercase tracking-widest text-muted-foreground lg:block">
-        Contents
-      </p>
+      <p className="kicker mb-3 hidden lg:block">On this page</p>
       <div
         id="report-contents-list"
         className={cn("contents-list mt-2 space-y-1 lg:mt-0 lg:block", open ? "block" : "hidden")}
       >
-        {items.map((item, index) => (
+        {items.map((item) => (
           <Button
             key={item.id}
             type="button"
@@ -722,13 +717,12 @@ export function ContentsRail({ items }: { items: { id: string; label: string }[]
             onClick={() => navigate(item.id)}
             aria-current={active === item.id ? "location" : undefined}
             className={cn(
-              "h-auto min-h-10 w-full items-baseline justify-start gap-3 whitespace-normal rounded-none border-l-2 px-3 py-2 text-left text-sm font-normal motion-reduce:transition-none",
+              "h-auto min-h-9 w-full items-baseline justify-start gap-3 whitespace-normal rounded-none border-l px-3 py-1.5 text-left text-[0.875rem] font-normal hover:bg-transparent motion-reduce:transition-none",
               active === item.id
-                ? "border-primary bg-primary/5 text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
+                ? "border-primary text-foreground"
+                : "border-border text-muted-foreground hover:text-foreground",
             )}
           >
-            <span className="num w-4 shrink-0 text-2xs">{index + 1}</span>
             <span className="min-w-0 leading-snug">{item.label}</span>
           </Button>
         ))}

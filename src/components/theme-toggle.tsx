@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 
 type Theme = "light" | "dark";
 
-
 export function ThemeToggle() {
   const [theme, setTheme] = React.useState<Theme | null>(null);
 
@@ -34,7 +33,11 @@ export function ThemeToggle() {
       aria-label={`Switch to ${next} theme`}
       title={`Switch to ${next} theme`}
     >
-      {theme === "dark" ? <Sun aria-hidden className="h-4 w-4" /> : <Moon aria-hidden className="h-4 w-4" />}
+      {theme === "dark" ? (
+        <Sun aria-hidden className="h-4 w-4" />
+      ) : (
+        <Moon aria-hidden className="h-4 w-4" />
+      )}
     </Button>
   );
 }

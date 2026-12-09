@@ -3,6 +3,10 @@ import type { FtEntry } from "./types";
 export const ftMistral: FtEntry = {
   slug: "ft-mistral",
   track: "post-training",
+  plainWords: [
+    "Python ships programs as bytecode, a low-level form the interpreter runs and people struggle to read. We taught Ministral-3-8B to turn a function's bytecode back into the Python source that produced it.",
+    "On packages it never saw in training, the base model got 9.1% of functions exactly right on its first try; after training it gets 65.7%. A program checks every answer by compiling it and comparing its bytecode with the original, so no person grades the score.",
+  ],
   title: "Ministral-3-8B learns to decompile Python bytecode",
   summary:
     "A LoRA on Ministral-3-8B reads a CPython 3.12 bytecode listing and writes the function's source. On packages it never saw, the share of functions it gets exactly right on the first try goes from 9.1% to 65.7%.",
@@ -66,10 +70,16 @@ export const ftMistral: FtEntry = {
   },
   data: [
     { label: "Train", value: "87,020 functions from 1,397 packages" },
-    { label: "Held-out", value: "3,087 functions from the 5% of packages picked by a hash of the name" },
+    {
+      label: "Held-out",
+      value: "3,087 functions from the 5% of packages picked by a hash of the name",
+    },
     { label: "Fresh", value: "1,114 functions from 33 packages first released after the snapshot" },
     { label: "Training set", value: "37,182 rows at up to 8,192 tokens, median 1,230 tokens" },
-    { label: "Replay rows", value: "3,718 rows drawn from 3,848 Stack Exchange questions with accepted answers" },
+    {
+      label: "Replay rows",
+      value: "3,718 rows drawn from 3,848 Stack Exchange questions with accepted answers",
+    },
     { label: "Sources", value: "1,500 PyPI projects, each pinned by version and sdist sha256" },
     { label: "Licences", value: "725 MIT, 464 Apache-2.0, 276 BSD-3-Clause, 35 BSD-2-Clause" },
   ],

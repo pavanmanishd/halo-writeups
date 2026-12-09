@@ -8,6 +8,10 @@ const points: OptPoint[] = [
 export const optGptOss: OptEntry = {
   slug: "opt-gpt-oss",
   track: "optimization",
+  plainWords: [
+    "Data processing is the whole preparation of a training set: reading raw text, turning it into tokens, packing those into training-length sequences and writing the result. This row times it on 16 CPUs over a fixed sample of web text, using gpt-oss-20b's tokenizer.",
+    "We moved tokenizing, packing and writing into worker processes that run in parallel, and gave them a faster encoder that reuses repeated pieces. The dataset that comes out is identical, and the preparation runs 8.70 times faster.",
+  ],
   title: "gpt-oss-20b data processing",
   model: "openai/gpt-oss-20b",
   row: "gpt-oss-20b-data-processing-cpu16",

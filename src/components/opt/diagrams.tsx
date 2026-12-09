@@ -94,13 +94,13 @@ function Label({
     <text
       x={x}
       y={y}
-      fontSize={10.5}
+      fontSize={11.5}
       fontWeight={600}
       letterSpacing="0"
       fill={MUTED}
       textAnchor={anchor}
     >
-      {children.toUpperCase()}
+      {children}
     </text>
   );
 }
@@ -446,7 +446,7 @@ function GrpoStep() {
 export function Diagram({ kind }: { kind: DiagramKind }) {
   return (
     <div className="mechanism-diagram overflow-x-auto overscroll-x-contain">
-      <div className="min-w-[820px]">
+      <div className="min-w-[720px]">
         {kind === "glimmer-layer" ? <GlimmerLayer /> : <GrpoStep />}
       </div>
     </div>

@@ -8,6 +8,10 @@ const points: OptPoint[] = [
 export const optGemma: OptEntry = {
   slug: "opt-gemma",
   track: "optimization",
+  plainWords: [
+    "Data processing is the whole preparation of a training set: reading raw text, turning it into tokens, packing those into training-length sequences and writing the result. This row times it on 16 CPUs over a fixed sample of web text, using Gemma 4's tokenizer.",
+    "It is the same change as the gpt-oss entry, measured on a different tokenizer: tokenizing, packing and writing run in parallel worker processes with a faster encoder. The dataset that comes out is identical, and the preparation runs 6.19 times faster.",
+  ],
   title: "Gemma 4 26B-A4B data processing",
   model: "google/gemma-4-26B-A4B-it",
   row: "gemma4-26b-a4b-data-processing-cpu16",

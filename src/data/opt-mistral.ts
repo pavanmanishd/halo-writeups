@@ -8,6 +8,10 @@ const points: OptPoint[] = [
 export const optMistral: OptEntry = {
   slug: "opt-mistral",
   track: "optimization",
+  plainWords: [
+    "Before a model trains, its text has to be turned into tokens, the numbers the model reads. This row times that step on 16 CPUs over a fixed sample of web text, using Mistral Small 4's tokenizer.",
+    "The base tokenized one document at a time in Python and spent much of its time loading the tokenizer. We split the text into pieces that worker processes encode in parallel, reuse pieces that repeat, use a faster bulk encoder, and skip most of the load by passing in a table the tokenizer already carries. The tokens are identical, and the step runs 9.66 times faster.",
+  ],
   title: "Mistral Small 4 raw-text tokenization",
   model: "mistralai/Mistral-Small-4-119B-2603",
   row: "mistral-small-4-tokenization-cpu16",
@@ -29,7 +33,8 @@ export const optMistral: OptEntry = {
     launchBase: 43.1,
     launchOurs: 21.8,
     workNote: "The pinned sample tokenized and packed, median of three interleaved repeats a side.",
-    otherNote: "The tokenization row measures the bake as one window and does not split packing out.",
+    otherNote:
+      "The tokenization row measures the bake as one window and does not split packing out.",
   }),
   points,
   changes: [

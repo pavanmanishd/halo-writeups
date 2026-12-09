@@ -7,7 +7,11 @@ export const Table = React.forwardRef<
   React.HTMLAttributes<HTMLTableElement> & { containerClassName?: string }
 >(({ className, containerClassName, ...props }, ref) => (
   <div className={cn("w-full overflow-x-auto", containerClassName)}>
-    <table ref={ref} className={cn("w-full caption-bottom border-collapse text-sm", className)} {...props} />
+    <table
+      ref={ref}
+      className={cn("w-full caption-bottom border-collapse text-sm", className)}
+      {...props}
+    />
   </div>
 ));
 Table.displayName = "Table";
@@ -51,7 +55,7 @@ export const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-9 whitespace-nowrap border-b border-border px-3 text-left align-middle text-2xs font-semibold uppercase tracking-wide text-muted-foreground",
+      "h-10 whitespace-nowrap border-b border-border px-3 text-left align-middle text-[0.8125rem] font-medium text-muted-foreground",
       className,
     )}
     {...props}
@@ -63,6 +67,6 @@ export const TableCell = React.forwardRef<
   HTMLTableCellElement,
   React.TdHTMLAttributes<HTMLTableCellElement>
 >(({ className, ...props }, ref) => (
-  <td ref={ref} className={cn("px-3 py-2.5 align-middle", className)} {...props} />
+  <td ref={ref} className={cn("px-3 py-3 align-middle text-[0.9375rem]", className)} {...props} />
 ));
 TableCell.displayName = "TableCell";

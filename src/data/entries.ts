@@ -56,7 +56,7 @@ const optNotes: Record<string, string> = {
   "opt-mistral": "16 CPUs, raw-text tokenization, 9.66x on the row",
   "opt-gpt-oss": "16 CPUs, data processing, 8.70x on the row",
   "opt-gemma": "16 CPUs, data processing, 6.19x on the row",
-  "opt-hf": "1 H200, offline GRPO step time and start-up, 1.60x per whole launch",
+  "opt-hf": "1 H200, offline GRPO step time and start-up, 1.84x per whole launch",
   "opt-inkling": "1 H200, LoRA SFT step time, Triton kernels and fused norms",
 };
 
@@ -99,9 +99,9 @@ export const overview = {
   standfirst:
     "White Circle's Halo competition asked teams to train and measure on Halo, a training toolkit. We entered seven optimization tracks and two post-training tracks. Each page below is the writeup for one entry, with the kit's numbers as the kit printed them.",
   paragraphs: [
-    "An optimization entry takes a reference row the kit ships, changes the code under it, and runs both sides in the same job. The row's gain is the geometric mean of the per-point speedups over the points both sides fit.",
-    "A post-training entry trains a model on a task whose answers a program can check, then reports the before and after on held-out items.",
-    "Every number on these pages comes from a kit run or an eval whose report we keep. Where a phase was not measured, the page says so instead of estimating it.",
+    "An optimization entry takes one of the competition's reference workloads, a row, and makes Halo run it faster. Both versions run in the same job on the same machine, and the kit's checks must still pass: the same batches and losses inside the base's band on GPU rows, the same output on the CPU rows.",
+    "A post-training entry teaches a small open model a task whose answers a program can check, then reports its score before and after on items it never saw in training.",
+    "Every number on these pages comes from a kit run or an eval whose report we keep. Where something was not measured, the page says so instead of estimating it.",
   ],
   stats: [
     { label: "Tracks entered", value: "9" },

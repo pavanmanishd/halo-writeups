@@ -42,7 +42,9 @@ export const Route = createFileRoute("/$slug")({
       {error instanceof Error ? error.message : "This entry didn't load."}
     </p>
   ),
-  notFoundComponent: () => <p className="text-sm text-muted-foreground">No entry with that name.</p>,
+  notFoundComponent: () => (
+    <p className="text-sm text-muted-foreground">No entry with that name.</p>
+  ),
 });
 
 function EntryRoute() {

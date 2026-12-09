@@ -290,6 +290,10 @@ const phaseLaunch = launches[4]!;
 export const optMeta: OptEntry = {
   slug: "opt-meta",
   track: "optimization",
+  plainWords: [
+    "This entry trains a LoRA adapter on Muse Glimmer, a 30-billion-parameter model, on one GPU. Only the small adapter learns; the big model stays frozen. The base code still paid for the frozen model as if it were training: full-precision math through every layer, scores for all 202,000 vocabulary entries at every position, and a second forward pass through every layer to save memory.",
+    "We run the frozen model's math in 8-bit, score only the positions the loss uses, and spend the memory that frees on recomputing less. Training steps run 1.93 times faster and a whole launch 1.43 times faster, with every kit check passing at every point.",
+  ],
   title: "Muse Glimmer 30B LoRA: training steps 1.93x faster on one H200",
   model: "meta-models/Muse-Glimmer-30B",
   row: "muse-glimmer-30b-sft-lora-1gpu",

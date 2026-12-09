@@ -112,6 +112,10 @@ const phaseLaunch = launches[0]!;
 export const optHf: OptEntry = {
   slug: "opt-hf",
   track: "optimization",
+  plainWords: [
+    "This entry speeds up reinforcement-learning fine-tuning of Qwen3-4B from answers that were already generated and scored. Each training step reads 6,144 tokens of text, works out how to nudge the model, and updates its 4 billion weights.",
+    "On the base code the GPU spends much of each step waiting. It starts thousands of tiny jobs one after another, runs attention once per example instead of once per batch, and recomputes work it threw away to save memory it never needed. We removed each of those costs. The same 100 steps now take less than a third of the time, and a whole run, start-up included, finishes 1.84 times sooner.",
+  ],
   title: "Qwen3-4B offline GRPO: steps 3.10x faster, start-up 16-21 s shorter",
   model: "Qwen/Qwen3-4B-Instruct-2507",
   row: "qwen3-4b-offline-grpo-1gpu",

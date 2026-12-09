@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { CommandList } from "@/components/code-block";
-import { BulletList, KeyValueGrid, Section } from "@/components/section";
+import { BulletList, Callout, KeyValueGrid, Section } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -18,34 +18,36 @@ import { cn } from "@/lib/utils";
 function Headline({ entry }: { entry: FtEntry }) {
   const { before, after, metric } = entry.headline;
   return (
-    <div className="rounded-lg border border-border bg-card p-5">
-      <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-        {metric}
-      </p>
-      <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-2">
-        <p className="num text-3xl font-medium leading-none text-muted-foreground line-through decoration-1">
-          {before}
-        </p>
-        <span aria-hidden className="pb-1 text-2xl leading-none text-muted-foreground">
+    <div className="soft-panel px-6 py-7 sm:px-9 sm:py-9">
+      <p className="kicker">{metric}</p>
+      <div className="mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
+        <div>
+          <p className="text-xs text-muted-foreground">Base model</p>
+          <p className="display num mt-1 text-[2.25rem] leading-none text-muted-foreground">
+            {before}
+          </p>
+        </div>
+        <span aria-hidden className="display pb-1 text-3xl leading-none text-muted-foreground">
           →
         </span>
-        <p className="num text-5xl font-semibold leading-none tracking-tight md:text-6xl">
-          {after}
-        </p>
+        <div>
+          <p className="text-xs text-primary">After training</p>
+          <p className="display num mt-1 text-[3.5rem] leading-none text-primary md:text-[4.25rem]">
+            {after}
+          </p>
+        </div>
       </div>
       {entry.secondary.length ? (
-        <dl className="mt-5 grid gap-x-8 gap-y-3 border-t border-border pt-4 sm:grid-cols-2">
+        <dl className="mt-8 grid gap-x-10 gap-y-4 border-t border-border pt-6 sm:grid-cols-2">
           {entry.secondary.map((item) => (
-            <div key={item.label} className="flex flex-col gap-0.5">
-              <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-                {item.label}
-              </dt>
-              <dd className="num text-sm">
+            <div key={item.label} className="flex flex-col gap-1">
+              <dt className="kicker">{item.label}</dt>
+              <dd className="display num text-[1.375rem]">
                 <span className="text-muted-foreground">{item.base}</span>
-                <span aria-hidden className="px-1.5 text-muted-foreground">
+                <span aria-hidden className="px-2 text-muted-foreground">
                   →
                 </span>
-                <span className="font-medium">{item.ours}</span>
+                <span className="text-foreground">{item.ours}</span>
               </dd>
             </div>
           ))}
@@ -71,7 +73,12 @@ function BucketChart({ entry }: { entry: FtEntry }) {
         className="w-full"
       >
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }} barGap={2}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 0, right: 16, bottom: 0, left: 0 }}
+            barGap={2}
+          >
             <CartesianGrid horizontal={false} stroke="var(--border)" />
             <XAxis
               type="number"
@@ -100,8 +107,18 @@ function BucketChart({ entry }: { entry: FtEntry }) {
                 name === "base" ? "Base" : "Ours",
               ]}
             />
-            <Bar dataKey="base" fill="var(--chart-2)" radius={[0, 2, 2, 0]} isAnimationActive={false} />
-            <Bar dataKey="ours" fill="var(--chart-1)" radius={[0, 2, 2, 0]} isAnimationActive={false} />
+            <Bar
+              dataKey="base"
+              fill="var(--chart-2)"
+              radius={[0, 2, 2, 0]}
+              isAnimationActive={false}
+            />
+            <Bar
+              dataKey="ours"
+              fill="var(--chart-1)"
+              radius={[0, 2, 2, 0]}
+              isAnimationActive={false}
+            />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -140,7 +157,11 @@ function DataTable({
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.cells.join("|")} highlight={row.ours === true} className={cn(row.ours && "bg-secondary/50")}>
+            <TableRow
+              key={row.cells.join("|")}
+              highlight={row.ours === true}
+              className={cn(row.ours && "bg-accent-soft")}
+            >
               {row.cells.map((cell, index) => (
                 <TableCell
                   key={`${row.cells[0]}-${index}`}
@@ -157,7 +178,7 @@ function DataTable({
         </TableBody>
       </Table>
       {caption ? (
-        <p className="max-w-[70ch] text-xs leading-relaxed text-muted-foreground">{caption}</p>
+        <p className="max-w-[72ch] text-sm leading-[1.75] text-muted-foreground">{caption}</p>
       ) : null}
     </div>
   );
@@ -165,68 +186,96 @@ function DataTable({
 
 export function FtEntryPage({ entry }: { entry: FtEntry }) {
   return (
-    <article className="animate-fade-in space-y-10">
-      <header className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-          <span>Post-training</span>
-          <span aria-hidden>·</span>
-          <span className="font-mono normal-case tracking-normal">{entry.slug}</span>
+    <article className="report animate-fade-in space-y-20 md:space-y-24">
+      <header className="space-y-10">
+        <div className="max-w-[46rem] space-y-6">
+          <p className="kicker flex flex-wrap items-center gap-2">
+            <Link to="/" className="transition-colors hover:text-foreground">
+              All writeups
+            </Link>
+            <span aria-hidden className="text-border">
+              /
+            </span>
+            <span>Post-training</span>
+            <span aria-hidden className="text-border">
+              /
+            </span>
+            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-primary">
+              Fine-tune
+            </span>
+          </p>
+          <h1 className="display text-[2.375rem] leading-[1.08] sm:text-[3.25rem]">
+            {entry.title}
+          </h1>
+          <p className="lede max-w-[40rem]">{entry.summary}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="text-foreground">@pavanmanishd</span>
+            <span aria-hidden>·</span>
+            <span>LoRA fine-tune</span>
+            <span aria-hidden>·</span>
+            <span className="font-mono text-[0.8125rem]">{entry.baseModel}</span>
+          </p>
         </div>
-        <h1 className="max-w-[28ch] text-3xl font-semibold tracking-tight md:text-4xl">
-          {entry.title}
-        </h1>
-        <p className="max-w-[64ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
-          {entry.summary}
-        </p>
-        <dl className="grid gap-3 border-y border-border py-4 sm:grid-cols-3">
-          <div className="flex flex-col gap-0.5">
-            <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Model
-            </dt>
-            <dd className="break-words text-sm">
-              <a className="underline underline-offset-4 hover:text-primary" href={entry.model.href}>
+        <Headline entry={entry} />
+        <dl className="grid gap-6 border-t border-border pt-6 sm:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <dt className="kicker">Trained adapter</dt>
+            <dd className="break-words text-[0.9375rem]">
+              <a
+                className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
+                href={entry.model.href}
+              >
                 {entry.model.label}
               </a>
             </dd>
           </div>
-          <div className="flex flex-col gap-0.5">
-            <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Dataset
-            </dt>
-            <dd className="break-words text-sm">
-              <a className="underline underline-offset-4 hover:text-primary" href={entry.dataset.href}>
+          <div className="flex min-w-0 flex-col gap-1">
+            <dt className="kicker">Dataset</dt>
+            <dd className="break-words text-[0.9375rem]">
+              <a
+                className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
+                href={entry.dataset.href}
+              >
                 {entry.dataset.label}
               </a>
             </dd>
           </div>
-          <div className="flex flex-col gap-0.5">
-            <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Base model
-            </dt>
+          <div className="flex min-w-0 flex-col gap-1">
+            <dt className="kicker">Base model</dt>
             <dd className="break-words font-mono text-[0.8125rem]">
               {entry.baseModel}
               {entry.baseModelRevision ? ` @ ${entry.baseModelRevision}` : ""}
             </dd>
           </div>
         </dl>
-        <Headline entry={entry} />
+        {entry.plainWords?.length ? (
+          <Callout title="In plain words" className="max-w-[48rem]">
+            <div className="space-y-3">
+              {entry.plainWords.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+            </div>
+          </Callout>
+        ) : null}
       </header>
 
       <Section
         title={entry.buckets.title}
-        eyebrow="By difficulty"
+        eyebrow="Results by difficulty"
         aside={entry.buckets.unit === "%" ? "exact match, %" : "accuracy"}
       >
-        <div className="space-y-3">
-          <BucketChart entry={entry} />
-          <p className="max-w-[70ch] text-xs leading-relaxed text-muted-foreground">
+        <figure className="space-y-3">
+          <div className="soft-panel px-5 py-7 sm:px-8">
+            <BucketChart entry={entry} />
+          </div>
+          <figcaption className="max-w-[72ch] px-1 text-sm leading-[1.75] text-muted-foreground">
             {entry.buckets.caption}
-          </p>
-        </div>
+          </figcaption>
+        </figure>
       </Section>
 
       {entry.comparison ? (
-        <Section title={entry.comparison.title} eyebrow="Reference points">
+        <Section title={entry.comparison.title} eyebrow="How it compares">
           <DataTable
             columns={entry.comparison.columns}
             rows={entry.comparison.rows}
@@ -236,7 +285,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
       ) : null}
 
       {entry.generalCheck ? (
-        <Section title={entry.generalCheck.title} eyebrow="Did the task cost anything else">
+        <Section title={entry.generalCheck.title} eyebrow="Did it forget anything">
           <div className="max-w-[68ch] space-y-3">
             <Table>
               <TableHeader>
@@ -264,9 +313,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
                 </TableRow>
               </TableBody>
             </Table>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {entry.generalCheck.caption}
-            </p>
+            <p className="reading">{entry.generalCheck.caption}</p>
             {entry.generalCheck.note ? (
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {entry.generalCheck.note}
@@ -276,7 +323,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
         </Section>
       ) : null}
 
-      <Section title="Data" eyebrow="What was built and from what">
+      <Section title="Data" eyebrow="Where the training data came from">
         <KeyValueGrid items={entry.data} />
       </Section>
 
@@ -284,18 +331,14 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
         <Section title={entry.example.title} eyebrow="Example">
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-2">
-              <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-                {entry.example.inputLabel}
-              </p>
-              <pre className="overflow-x-auto rounded-md border border-border bg-secondary/60 p-4 font-mono text-[0.8125rem] leading-relaxed">
+              <p className="text-sm font-semibold">{entry.example.inputLabel}</p>
+              <pre className="overflow-x-auto rounded-xl bg-surface p-5 font-mono text-[0.8125rem] leading-relaxed">
                 <code>{entry.example.input}</code>
               </pre>
             </div>
             <div className="space-y-2">
-              <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-                {entry.example.outputLabel}
-              </p>
-              <pre className="overflow-x-auto rounded-md border border-border bg-secondary/60 p-4 font-mono text-[0.8125rem] leading-relaxed">
+              <p className="text-sm font-semibold">{entry.example.outputLabel}</p>
+              <pre className="overflow-x-auto rounded-xl bg-surface p-5 font-mono text-[0.8125rem] leading-relaxed">
                 <code>{entry.example.output}</code>
               </pre>
             </div>
@@ -303,7 +346,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
         </Section>
       ) : null}
 
-      <Section title="Method" eyebrow="Training">
+      <Section title="Method" eyebrow="How we trained it">
         <BulletList items={entry.method} />
       </Section>
 
@@ -316,7 +359,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
           <div className="space-y-4">
             <div className="max-w-[68ch] space-y-3">
               {section.paragraphs.map((paragraph) => (
-                <p key={paragraph.slice(0, 40)} className="text-[0.9375rem] leading-relaxed text-muted-foreground">
+                <p key={paragraph.slice(0, 40)} className="reading">
                   {paragraph}
                 </p>
               ))}
@@ -332,19 +375,17 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
         </Section>
       ))}
 
-      <Section title="How to reproduce" eyebrow="Commands">
+      <Section title="How to reproduce" eyebrow="Try it yourself">
         <div className="max-w-[72ch] space-y-4">
           <CommandList commands={entry.reproduce} />
-          {entry.reproduceNote ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">{entry.reproduceNote}</p>
-          ) : null}
+          {entry.reproduceNote ? <p className="reading">{entry.reproduceNote}</p> : null}
           <p className="pt-1">
             <Badge variant="outline">code: {entry.code}</Badge>
           </p>
         </div>
       </Section>
 
-      <Section title="Platforms used" eyebrow="Hardware and spend">
+      <Section title="Platforms used" eyebrow="Where it ran">
         <Table>
           <TableHeader>
             <TableRow>
@@ -369,14 +410,17 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
         <BulletList items={entry.thirdParty} />
       </Section>
 
-      <Section title="Limits" eyebrow="Where this stops">
+      <Section title="Limits" eyebrow="The fine print">
         <BulletList items={entry.limits} />
       </Section>
 
-      <nav className="border-t border-border pt-6 text-sm">
-        <Link to="/" className="underline underline-offset-4 hover:text-primary">
-          All nine entries
+      <nav className="flex items-center justify-between border-t border-border pt-8 text-sm">
+        <Link to="/" className="text-muted-foreground transition-colors hover:text-foreground">
+          ← All nine writeups
         </Link>
+        <a href="#main" className="text-muted-foreground transition-colors hover:text-foreground">
+          Back to top ↑
+        </a>
       </nav>
     </article>
   );

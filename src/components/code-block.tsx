@@ -43,9 +43,7 @@ function CopyButton({ value }: { value: string }) {
 
 export function CodeBlock({ code, className }: { code: string; className?: string }) {
   return (
-    <div
-      className={cn("group relative rounded-md border border-border bg-secondary/60", className)}
-    >
+    <div className={cn("group relative rounded-xl bg-surface", className)}>
       <div className="absolute right-2 top-2 opacity-80 transition-opacity group-hover:opacity-100">
         <CopyButton value={code} />
       </div>
@@ -61,11 +59,9 @@ export function CommandList({ commands }: { commands: Command[] }) {
     <div className="space-y-4">
       {commands.map((command) => (
         <div key={command.label} className="space-y-2">
-          <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {command.label}
-          </p>
+          <p className="text-sm font-medium text-foreground">{command.label}</p>
           <CodeBlock code={command.code} />
-          {command.note ? <p className="text-xs text-muted-foreground">{command.note}</p> : null}
+          {command.note ? <p className="text-sm text-muted-foreground">{command.note}</p> : null}
         </div>
       ))}
     </div>

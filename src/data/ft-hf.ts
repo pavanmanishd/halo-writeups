@@ -3,6 +3,10 @@ import type { FtEntry } from "./types";
 export const ftHf: FtEntry = {
   slug: "ft-hf",
   track: "post-training",
+  plainWords: [
+    "When a game's rules change, its developers need a test that catches the change. We give Qwen3-4B a small puzzle level and two versions of its rules that differ in one mechanic, such as how ice or keys behave. The model has to write the shortest sequence of moves that wins under one version and not the other, or say that no such sequence exists.",
+    "A program replays every answer under both rule sets, so the score is checked, not judged. The base model scored 0.000; after training it scores 0.778, on combinations of mechanics it never saw in training.",
+  ],
   title: "Qwen3-4B writes regression tests for game patches",
   summary:
     "Given a level and two builds of a game's rules that differ in one mechanic, the model writes the shortest input that wins under one build and not the other, or says no such input exists. The base model scores 0.000; the adapter scores 0.778.",
@@ -56,12 +60,33 @@ export const ftHf: FtEntry = {
     ],
   },
   data: [
-    { label: "Train", value: "8,000 items, half witness and half none, balanced between the builds" },
-    { label: "Coverage", value: "Ten mechanic combinations over four map layouts: open, corridor, rooms, ice chamber" },
-    { label: "Labels", value: "Breadth-first search over the product of both builds' states, re-verified by a fresh search and replay" },
-    { label: "Eval", value: "Three disjoint mechanic combinations plus a spiral layout, 100 witness and 100 none items per seed" },
-    { label: "Prompts", value: "Three phrasings of the instructions and answer format, picked per item by a seeded hash" },
-    { label: "Deduplication", value: "Eight rotations and reflections, symbol renaming, and the build labels swapped" },
+    {
+      label: "Train",
+      value: "8,000 items, half witness and half none, balanced between the builds",
+    },
+    {
+      label: "Coverage",
+      value: "Ten mechanic combinations over four map layouts: open, corridor, rooms, ice chamber",
+    },
+    {
+      label: "Labels",
+      value:
+        "Breadth-first search over the product of both builds' states, re-verified by a fresh search and replay",
+    },
+    {
+      label: "Eval",
+      value:
+        "Three disjoint mechanic combinations plus a spiral layout, 100 witness and 100 none items per seed",
+    },
+    {
+      label: "Prompts",
+      value:
+        "Three phrasings of the instructions and answer format, picked per item by a seeded hash",
+    },
+    {
+      label: "Deduplication",
+      value: "Eight rotations and reflections, symbol renaming, and the build labels swapped",
+    },
   ],
   example: {
     title: "One item",
@@ -99,7 +124,13 @@ What is a shortest input that wins under one build only?`,
         columns: ["Mechanic", "Build A", "Build B"],
         rows: [
           { cells: ["keys", "opening a door spends the key", "the key is kept"] },
-          { cells: ["bridges", "a switch flips on entering its tile", "at the end of the move that leaves it"] },
+          {
+            cells: [
+              "bridges",
+              "a switch flips on entering its tile",
+              "at the end of the move that leaves it",
+            ],
+          },
           { cells: ["ice", "a slide stops on a switch tile", "slides over it"] },
           { cells: ["blocks", "one block is pushed", "a whole line moves"] },
           { cells: ["hazards", "spikes lose the run", "spikes are painted floor"] },

@@ -14,7 +14,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Halo writeups" },
       {
         property: "og:description",
-        content: "Seven optimization tracks and two post-training tracks from the White Circle Halo competition.",
+        content:
+          "Seven optimization tracks and two post-training tracks from the White Circle Halo competition.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

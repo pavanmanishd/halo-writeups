@@ -8,6 +8,10 @@ const points: OptPoint[] = [
 export const optNemotron: OptEntry = {
   slug: "opt-nemotron",
   track: "optimization",
+  plainWords: [
+    "Before a model trains, its text has to be turned into tokens, the numbers the model reads. This row times that step on 16 CPUs over a fixed sample of web text, using Nemotron 3.5 Lightning's tokenizer.",
+    "The base tokenized one document at a time in Python. We split the text into pieces that worker processes encode in parallel, reuse pieces that repeat, and hand the bulk of the work to a faster encoder. The tokens that come out are identical, and the step runs 10.95 times faster.",
+  ],
   title: "Nemotron 3.5 Lightning raw-text tokenization",
   model: "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
   row: "nemotron-3.5-lightning-tokenization-cpu16",
@@ -29,7 +33,8 @@ export const optNemotron: OptEntry = {
     launchBase: 63.8,
     launchOurs: 24.5,
     workNote: "The pinned sample tokenized and packed, median of three interleaved repeats a side.",
-    otherNote: "The tokenization row measures the bake as one window and does not split packing out.",
+    otherNote:
+      "The tokenization row measures the bake as one window and does not split packing out.",
   }),
   points,
   changes: [

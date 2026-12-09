@@ -13,14 +13,49 @@ const checks = [
 
 const points: OptPoint[] = [
   { label: "seq 1k, batch 1", base: 1054.0, ours: 1156.4, peakBase: 53.6, peakOurs: 53.6, checks },
-  { label: "seq 1k, batch 16", base: 2693.5, ours: 3378.0, peakBase: 119.2, peakOurs: 119.2, checks },
+  {
+    label: "seq 1k, batch 16",
+    base: 2693.5,
+    ours: 3378.0,
+    peakBase: 119.2,
+    peakOurs: 119.2,
+    checks,
+  },
   { label: "seq 2k, batch 1", base: 2090.3, ours: 2307.1, peakBase: 58.0, peakOurs: 58.0, checks },
-  { label: "seq 2k, batch 8", base: 2861.9, ours: 3642.1, peakBase: 119.2, peakOurs: 119.2, checks },
+  {
+    label: "seq 2k, batch 8",
+    base: 2861.9,
+    ours: 3642.1,
+    peakBase: 119.2,
+    peakOurs: 119.2,
+    checks,
+  },
   { label: "seq 4k, batch 1", base: 2663.1, ours: 3386.3, peakBase: 66.7, peakOurs: 66.7, checks },
-  { label: "seq 4k, batch 5", base: 2894.0, ours: 3672.3, peakBase: 136.6, peakOurs: 136.6, checks },
+  {
+    label: "seq 4k, batch 5",
+    base: 2894.0,
+    ours: 3672.3,
+    peakBase: 136.6,
+    peakOurs: 136.6,
+    checks,
+  },
   { label: "seq 8k, batch 1", base: 2734.4, ours: 3474.8, peakBase: 84.2, peakOurs: 84.2, checks },
-  { label: "seq 8k, batch 2", base: 2809.8, ours: 3557.4, peakBase: 119.2, peakOurs: 119.2, checks },
-  { label: "seq 16k, batch 1", base: 2603.6, ours: 3237.1, peakBase: 119.2, peakOurs: 119.2, checks },
+  {
+    label: "seq 8k, batch 2",
+    base: 2809.8,
+    ours: 3557.4,
+    peakBase: 119.2,
+    peakOurs: 119.2,
+    checks,
+  },
+  {
+    label: "seq 16k, batch 1",
+    base: 2603.6,
+    ours: 3237.1,
+    peakBase: 119.2,
+    peakOurs: 119.2,
+    checks,
+  },
   { label: "seq 32k, batch 1", base: 0, ours: 0, fits: false, checks: [] },
 ];
 
@@ -31,6 +66,10 @@ const phasePoint = points[4]!;
 export const optInkling: OptEntry = {
   slug: "opt-inkling",
   track: "optimization",
+  plainWords: [
+    "This entry trains a LoRA adapter on Inkling-2-Mini on one GPU. A few small pieces of the model's math, one activation and three kinds of normalization, ran as chains of separate GPU operations, each reading and writing memory in turn.",
+    "We rewrote each piece as a single kernel. The training step is 1.23 times faster over the row, at every point the card fits, with the same peak memory and the same step-1 loss as the base.",
+  ],
   title: "Inkling-2-Mini LoRA SFT step time",
   model: "thinkingmachines/Inkling-2-Mini",
   row: "inkling2-mini-sft-lora-1gpu",

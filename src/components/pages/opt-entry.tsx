@@ -25,7 +25,7 @@ import {
   phaseTotals,
 } from "@/components/opt/phases";
 import { PointsTable } from "@/components/opt/points";
-import { BulletList, KeyValueGrid } from "@/components/section";
+import { BulletList, Callout, KeyValueGrid } from "@/components/section";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -45,21 +45,58 @@ function MetaRow({ entry }: { entry: OptEntry }) {
     { label: "Reference row", value: entry.row },
     { label: "Hardware", value: entry.hardware },
     { label: "Branch", value: entry.branch },
-    { label: "Base", value: entry.baseRef },
+    { label: "Base commit", value: entry.baseRef },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item) => (
         <div key={item.label} className="min-w-0">
-          <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-            {item.label}
-          </dt>
-          <dd className="mt-0.5 truncate font-mono text-[0.8125rem]" title={item.value}>
+          <dt className="kicker">{item.label}</dt>
+          <dd
+            className="mt-1 truncate font-mono text-[0.8125rem] text-foreground"
+            title={item.value}
+          >
             {item.value}
           </dd>
         </div>
       ))}
     </dl>
+  );
+}
+
+function readingMinutes(entry: OptEntry) {
+  const text = [
+    entry.summary,
+    ...(entry.abstract ?? []),
+    ...(entry.plainWords ?? []),
+    ...entry.changes.flatMap((c) => [c.why, c.how, c.numerics, c.effect ?? ""]),
+    ...entry.differences,
+    ...(entry.headroom ?? []),
+  ].join(" ");
+  return Math.max(3, Math.round(text.split(/\s+/).length / 220) + 2);
+}
+
+function ReadingGuide({ entry }: { entry: OptEntry }) {
+  const cpu = entry.hardware.toLowerCase().includes("cpu");
+  return (
+    <Callout tone="note" title="How to read the numbers">
+      <ul className="space-y-2">
+        <li>
+          A speedup such as 2.00x means the same work takes half the time. Every number compares
+          this branch with the unchanged base code, run in the same job on the same machine.
+        </li>
+        <li>
+          The row gain is the competition's score: the speedup at each measured point of the
+          reference row, combined with a geometric mean.
+        </li>
+        <li>
+          {cpu
+            ? "On this row the timed work is the dataset bake on 16 pinned CPUs: reading raw text, tokenizing it and writing the training-ready dataset."
+            : "A launch is start-up (loading code, the model and the data) followed by the training steps. The kit times the steps; a real run pays for both, so we report both."}
+        </li>
+        <li>A result counts only if every kit check passes on every repeat.</li>
+      </ul>
+    </Callout>
   );
 }
 
@@ -103,70 +140,69 @@ function SectionHead({
 }) {
   return (
     <header id={id} className="report-section-head scroll-mt-32 space-y-3 lg:scroll-mt-24">
-      <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-        <span className="num text-primary">{String(n).padStart(2, "0")}</span>
-        <span className="mx-2" aria-hidden>
+      <p className="kicker">
+        <span className="num text-primary">Part {n}</span>
+        <span className="mx-2 text-border" aria-hidden>
           /
         </span>
         {kicker}
       </p>
-      <h2 className="text-xl font-semibold leading-snug sm:text-2xl">{title}</h2>
-      {lead ? (
-        <p className="max-w-[68ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
-          {lead}
-        </p>
-      ) : null}
+      <h2 className="display text-[1.875rem] leading-[1.15] sm:text-[2.25rem]">{title}</h2>
+      {lead ? <p className="reading max-w-[64ch]">{lead}</p> : null}
     </header>
   );
 }
 
 function ChangeCard({ change, index }: { change: Change; index: number }) {
   const rows = [
-    { label: "The cost", value: change.why },
-    { label: "The change", value: change.how },
-    { label: "Numerics", value: change.numerics },
-    { label: "Measured", value: change.effect },
+    { label: "Why it was slow", value: change.why },
+    { label: "What we changed", value: change.how },
+    { label: "Effect on the numbers", value: change.numerics },
+    { label: "What it measured", value: change.effect },
   ].filter((row): row is { label: string; value: string } => Boolean(row.value));
   return (
-    <article className="rounded-lg border border-border bg-card">
-      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b border-border px-5 py-3.5">
-        <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
-          {index + 1}
-        </span>
-        <h3 className="min-w-0 text-[0.9375rem] font-semibold leading-relaxed">{change.what}</h3>
-        {change.flag ? (
-          <code className="col-start-2 w-fit max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-[0.75rem] text-muted-foreground">
-            {change.flag}
-          </code>
-        ) : null}
-      </header>
-      <dl className="divide-y divide-border">
-        {rows.map((row) => (
-          <div key={row.label} className="grid gap-1 px-5 py-3 sm:grid-cols-[7rem_1fr] sm:gap-5">
-            <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground sm:pt-[3px]">
-              {row.label}
-            </dt>
-            <dd className="text-[0.9375rem] leading-relaxed text-muted-foreground">{row.value}</dd>
-          </div>
-        ))}
-      </dl>
+    <article className="grid gap-x-6 gap-y-4 border-t border-border pt-8 sm:grid-cols-[3rem_minmax(0,1fr)]">
+      <span
+        aria-hidden
+        className="display num flex h-10 w-10 items-center justify-center rounded-full bg-accent-soft text-lg text-primary"
+      >
+        {index + 1}
+      </span>
+      <div className="min-w-0 space-y-4">
+        <header className="space-y-2">
+          <h3 className="display text-[1.375rem] leading-snug">{change.what}</h3>
+          {change.flag ? (
+            <code className="inline-block max-w-full break-all rounded-md bg-surface px-2 py-1 text-[0.75rem] text-muted-foreground">
+              {change.flag}
+            </code>
+          ) : null}
+        </header>
+        <dl className="space-y-4">
+          {rows.map((row) => (
+            <div key={row.label} className="space-y-1">
+              <dt className="text-sm font-semibold text-foreground">{row.label}</dt>
+              <dd className="reading max-w-[64ch]">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </article>
   );
 }
 
 function Details({ summary, children }: { summary: string; children: React.ReactNode }) {
   return (
-    <details className="group rounded-lg border border-border bg-card">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium">
+    <details className="group border-y border-border">
+      <summary className="flex cursor-pointer list-none items-center justify-between py-3 text-[0.9375rem] font-medium text-foreground transition-colors hover:text-primary">
         {summary}
         <span
           aria-hidden
-          className="text-muted-foreground transition-transform group-open:rotate-45"
+          className="display text-xl leading-none text-muted-foreground transition-transform group-open:rotate-45"
         >
           +
         </span>
       </summary>
-      <div className="border-t border-border px-5 py-4">{children}</div>
+      <div className="pb-6 pt-2">{children}</div>
     </details>
   );
 }
@@ -187,7 +223,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
     {
       id: "summary",
       label: "In short",
-      show: Boolean(entry.inShort?.length || entry.abstract?.length),
+      show: true,
     },
     { id: "results", label: "Results", show: true },
     { id: "time", label: "Where the time goes", show: true },
@@ -203,64 +239,97 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
 
   return (
     <article className="report animate-fade-in">
-      <header className="report-header space-y-7 pb-12 md:pb-16">
-        <div className="flex flex-wrap items-center gap-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-          <Link to="/" className="hover:text-foreground">
-            Halo writeups
-          </Link>
-          <span aria-hidden>/</span>
-          <span>Optimization</span>
-          <span aria-hidden>·</span>
-          <span>{entry.category}</span>
-          <span aria-hidden>·</span>
-          <span className="font-mono normal-case tracking-normal">{entry.slug}</span>
+      <header className="report-header space-y-8 pb-14 md:pb-20">
+        <div className="max-w-[46rem] space-y-6">
+          <p className="kicker flex flex-wrap items-center gap-2">
+            <Link to="/" className="transition-colors hover:text-foreground">
+              All writeups
+            </Link>
+            <span aria-hidden className="text-border">
+              /
+            </span>
+            <span>Optimization</span>
+            <span aria-hidden className="text-border">
+              /
+            </span>
+            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-primary">
+              {entry.category}
+            </span>
+          </p>
+          <h1 className="display text-[2.375rem] leading-[1.08] sm:text-[3.25rem]">
+            {entry.title}
+          </h1>
+          <p className="lede max-w-[40rem]">{entry.summary}</p>
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="text-foreground">@pavanmanishd</span>
+            <span aria-hidden>·</span>
+            <span>{entry.hardware}</span>
+            <span aria-hidden>·</span>
+            <span>
+              base <span className="font-mono text-[0.8125rem]">{entry.baseRef}</span>
+            </span>
+            <span aria-hidden>·</span>
+            <span>{readingMinutes(entry)} min read</span>
+          </p>
         </div>
-        <h1 className="max-w-[22ch] text-balance text-3xl font-semibold leading-[1.16] md:text-[2.75rem]">
-          {entry.title}
-        </h1>
-        <p className="max-w-[66ch] text-base leading-[1.8] text-muted-foreground sm:text-lg">
-          {entry.summary}
-        </p>
         {entry.kpis?.length ? <KpiStrip items={entry.kpis} /> : <DefaultKpis entry={entry} />}
-        <div className="border-y border-border py-4">
+        <div className="border-t border-border pt-6">
           <MetaRow entry={entry} />
         </div>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-12">
+      <div className="grid gap-10 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-16">
         <aside className="report-contents min-w-0">
           <ContentsRail items={sections} />
         </aside>
 
-        <div className="report-body min-w-0 space-y-14 md:space-y-20">
-          {entry.inShort?.length || entry.abstract?.length ? (
-            <section className="space-y-6">
-              <SectionHead n={number("summary")} id="summary" kicker="Summary" title="In short" />
-              {entry.inShort?.length ? (
-                <ol className="grid gap-3 md:grid-cols-3">
-                  {entry.inShort.map((line, i) => (
-                    <li key={line} className="rounded-lg border border-primary/25 bg-primary/5 p-4">
-                      <span className="num text-xs font-bold text-primary">{i + 1}</span>
-                      <p className="mt-1.5 text-sm leading-relaxed">{line}</p>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-              {entry.abstract?.length ? (
-                <div className="max-w-[68ch] space-y-4 text-[0.9375rem] leading-[1.75] text-muted-foreground">
-                  {entry.abstract.map((p) => (
+        <div className="report-body min-w-0 space-y-20 md:space-y-28">
+          <section className="space-y-8">
+            <SectionHead
+              n={number("summary")}
+              id="summary"
+              kicker="The short version"
+              title="In short"
+            />
+            {entry.plainWords?.length ? (
+              <Callout title="In plain words">
+                <div className="space-y-3">
+                  {entry.plainWords.map((p) => (
                     <p key={p}>{p}</p>
                   ))}
                 </div>
-              ) : null}
-            </section>
-          ) : null}
+              </Callout>
+            ) : null}
+            {entry.inShort?.length ? (
+              <ol className="space-y-0">
+                {entry.inShort.map((line, i) => (
+                  <li
+                    key={line}
+                    className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 border-t border-border py-5 last:border-b"
+                  >
+                    <span className="display num text-[1.75rem] leading-none text-primary">
+                      {i + 1}
+                    </span>
+                    <p className="reading max-w-[62ch] text-foreground">{line}</p>
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {entry.abstract?.length ? (
+              <div className="reading max-w-[64ch] space-y-5">
+                {entry.abstract.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+              </div>
+            ) : null}
+            <ReadingGuide entry={entry} />
+          </section>
 
           <section className="space-y-6">
             <SectionHead
               n={number("results")}
               id="results"
-              kicker="Results"
+              kicker="What we measured"
               title={`${formatSpeedup(gain)} over the row, faster at every point`}
               lead={entry.runNotes?.join(" ")}
             />
@@ -280,7 +349,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             <SectionHead
               n={number("time")}
               id="time"
-              kicker="Phases"
+              kicker="One launch, end to end"
               title="Where the time goes"
               lead={
                 launches.length
@@ -328,7 +397,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             <SectionHead
               n={number("how")}
               id="how"
-              kicker="Mechanism"
+              kicker="The changes"
               title="How it works"
               lead={`${entry.changes.length} changes, each aimed at one cost of the base run. The drawing shows where each acts; the cards below say what it costs on the base, what changed, what it does to the numbers and what it measured.`}
             />
@@ -337,16 +406,14 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
                 <Diagram kind={entry.diagram} />
               </Figure>
             ) : null}
-            <div className="space-y-4">
+            <div className="space-y-10">
               {entry.changes.map((change, index) => (
                 <ChangeCard key={change.what} change={change} index={index} />
               ))}
             </div>
             {entry.extras?.length ? (
               <div className="space-y-2">
-                <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  Also on this branch
-                </p>
+                <p className="text-sm font-semibold text-foreground">Also on this branch</p>
                 <BulletList items={entry.extras} />
               </div>
             ) : null}
@@ -357,7 +424,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               <SectionHead
                 n={number("built")}
                 id="built"
-                kicker="Ablation"
+                kicker="Step by step"
                 title="How the gain was built"
                 lead="Each stage below is a full kit row, measured as the branch grew. The gains multiply: each bar is the factor its stage added over the one before."
               />
@@ -409,7 +476,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             <SectionHead
               n={number("correctness")}
               id="correctness"
-              kicker="Numerics"
+              kicker="Does it still train the same"
               title="Correctness"
               lead="Speed counts only if the model trains the same. The kit runs both sides on the same batches, checks every repeat's losses against the base's, and fails the point if one leaves its band."
             />
@@ -439,10 +506,13 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
                 </div>
               </Details>
             ) : null}
-            <div className={correctness ? "rounded-lg border border-border bg-card p-5" : ""}>
-              <h3 className="mb-3 text-sm font-semibold">Differences from the base</h3>
-              <BulletList items={entry.differences} />
-            </div>
+            <Callout tone={correctness ? "good" : "accent"} title="Differences from the base">
+              <ul className="space-y-2">
+                {entry.differences.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </Callout>
           </section>
 
           {entry.headroom?.length ? (
@@ -450,7 +520,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               <SectionHead
                 n={number("headroom")}
                 id="headroom"
-                kicker="Next"
+                kicker="Open questions"
                 title="What is left"
               />
               <BulletList items={entry.headroom} />
@@ -461,7 +531,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             <SectionHead
               n={number("reproduce")}
               id="reproduce"
-              kicker="Commands"
+              kicker="Try it yourself"
               title="Reproduce it"
             />
             <CommandList commands={entry.reproduce} />
@@ -480,23 +550,23 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             <SectionHead
               n={number("appendix")}
               id="appendix"
-              kicker="Appendix"
+              kicker="The fine print"
               title="Setup, terms and limits"
             />
             {entry.setup?.length ? (
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">How it was measured</h3>
+                <h3 className="display text-xl">How it was measured</h3>
                 <KeyValueGrid items={entry.setup} />
               </div>
             ) : null}
             {entry.glossary?.length ? (
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">Terms</h3>
+                <h3 className="display text-xl">Terms</h3>
                 <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                   {entry.glossary.map((g) => (
                     <div key={g.term}>
-                      <dt className="text-sm font-medium">{g.term}</dt>
-                      <dd className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                      <dt className="text-[0.9375rem] font-semibold">{g.term}</dt>
+                      <dd className="mt-1 text-[0.9375rem] leading-relaxed text-prose">
                         {g.meaning}
                       </dd>
                     </div>
@@ -505,7 +575,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               </div>
             ) : null}
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold">Platforms used</h3>
+              <h3 className="display text-xl">Platforms used</h3>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -527,20 +597,26 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             </div>
             <div className="grid gap-8 md:grid-cols-2">
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">What it builds on</h3>
+                <h3 className="display text-xl">What it builds on</h3>
                 <BulletList items={entry.buildsOn} />
               </div>
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold">Limits</h3>
+                <h3 className="display text-xl">Limits</h3>
                 <BulletList items={entry.limits} />
               </div>
             </div>
           </section>
 
-          <nav className="border-t border-border pt-6 text-sm">
-            <Link to="/" className="underline underline-offset-4 hover:text-primary">
-              All nine entries
+          <nav className="flex items-center justify-between border-t border-border pt-8 text-sm">
+            <Link to="/" className="text-muted-foreground transition-colors hover:text-foreground">
+              ← All nine writeups
             </Link>
+            <a
+              href="#summary"
+              className="text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Back to top ↑
+            </a>
           </nav>
         </div>
       </div>

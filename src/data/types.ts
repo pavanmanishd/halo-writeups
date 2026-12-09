@@ -148,6 +148,8 @@ export interface OptEntry {
   abstract?: string[];
   /** Three sentences a reader takes away if they read nothing else. */
   inShort?: string[];
+  /** The entry explained without jargon, for a reader new to training. */
+  plainWords?: string[];
   /** Headline numbers, the first one largest. */
   kpis?: Kpi[];
   /** Plain-language meanings of the terms the page uses. */
@@ -246,6 +248,8 @@ export interface FtEntry {
   title: string;
   /** One line under the title. */
   summary: string;
+  /** The entry explained without jargon, for a reader new to training. */
+  plainWords?: string[];
   baseModel: string;
   baseModelRevision?: string;
   model: { label: string; href: string };
