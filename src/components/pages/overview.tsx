@@ -9,9 +9,9 @@ function EntryCard({ card }: { card: (typeof entryCards)[number] }) {
     <Link
       to="/$slug"
       params={{ slug: card.slug }}
-      className="group rounded-lg border border-border bg-card p-5 transition-colors hover:border-primary/50 focus-visible:border-primary"
+      className="group min-w-0 rounded-lg border border-border bg-card p-5 transition-colors motion-reduce:transition-none hover:border-primary/50 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div>
           <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
             {card.track === "optimization" ? (card.category ?? "optimization") : "post-training"}
@@ -20,7 +20,7 @@ function EntryCard({ card }: { card: (typeof entryCards)[number] }) {
             {card.name}
           </h3>
         </div>
-        <p className="num shrink-0 text-2xl font-semibold leading-none tracking-tight">
+        <p className="num shrink-0 text-2xl font-semibold leading-none tracking-normal">
           {card.headline}
         </p>
       </div>
@@ -36,7 +36,7 @@ function FeaturedCard({ entry }: { entry: (typeof optEntries)[number] }) {
     <Link
       to="/$slug"
       params={{ slug: entry.slug }}
-      className="group flex flex-col rounded-xl border border-border bg-card p-6 transition-colors hover:border-primary/60"
+      className="group flex min-w-0 flex-col rounded-lg border border-border bg-card p-6 transition-colors hover:border-primary/60"
     >
       <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
         {entry.category} · {entry.hardware}
@@ -52,7 +52,7 @@ function FeaturedCard({ entry }: { entry: (typeof optEntries)[number] }) {
               {kpi.label}
             </dt>
             <dd
-              className={`num mt-1 text-3xl font-semibold leading-none tracking-tight ${i === 0 ? "text-primary" : ""}`}
+              className={`num mt-1 text-3xl font-semibold leading-none tracking-normal ${i === 0 ? "text-primary" : ""}`}
             >
               {kpi.value}
             </dd>
@@ -69,12 +69,12 @@ export function OverviewPage() {
   const postTraining = entryCards.filter((card) => card.track === "post-training");
 
   return (
-    <div className="animate-fade-in space-y-12">
+    <div className="overview-report animate-fade-in space-y-14 md:space-y-16">
       <header className="space-y-6">
         <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
           White Circle Halo competition
         </p>
-        <h1 className="max-w-[24ch] text-4xl font-semibold tracking-tight md:text-5xl">
+        <h1 className="max-w-[24ch] text-4xl font-semibold tracking-normal md:text-5xl">
           {overview.title}
         </h1>
         <p className="max-w-[62ch] text-[1.0625rem] leading-relaxed text-muted-foreground">
@@ -103,8 +103,8 @@ export function OverviewPage() {
       </header>
 
       <section className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline">
+          <h2 className="text-lg font-semibold tracking-normal md:text-xl">
             GPU training-step entries
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -121,8 +121,8 @@ export function OverviewPage() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Post-training</h2>
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline">
+          <h2 className="text-lg font-semibold tracking-normal md:text-xl">Post-training</h2>
           <p className="text-xs text-muted-foreground">
             {postTraining.length} entries · a fine-tune, measured on answers a program can check
           </p>
@@ -135,8 +135,8 @@ export function OverviewPage() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Optimization</h2>
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline">
+          <h2 className="text-lg font-semibold tracking-normal md:text-xl">Optimization</h2>
           <p className="text-xs text-muted-foreground">
             {optimization.length} entries · the kit's row gain on each reference row
           </p>
@@ -149,7 +149,7 @@ export function OverviewPage() {
       </section>
 
       <section className="space-y-4 border-t border-border pt-8">
-        <h2 className="text-lg font-semibold tracking-tight">How a page reads</h2>
+        <h2 className="text-lg font-semibold tracking-normal">How a page reads</h2>
         <div className="grid gap-6 md:grid-cols-3">
           <div className="space-y-1.5">
             <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -182,7 +182,7 @@ export function OverviewPage() {
       </section>
 
       <section className="space-y-3 border-t border-border pt-8">
-        <h2 className="text-lg font-semibold tracking-tight">At a glance</h2>
+        <h2 className="text-lg font-semibold tracking-normal">At a glance</h2>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>

@@ -96,7 +96,7 @@ function Label({
       y={y}
       fontSize={10.5}
       fontWeight={600}
-      letterSpacing="0.08em"
+      letterSpacing="0"
       fill={MUTED}
       textAnchor={anchor}
     >
@@ -437,8 +437,8 @@ function GrpoStep() {
 
 export function Diagram({ kind }: { kind: DiagramKind }) {
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[640px]">
+    <div className="mechanism-diagram overflow-x-auto overscroll-x-contain">
+      <div className="min-w-[820px]">
         {kind === "glimmer-layer" ? <GlimmerLayer /> : <GrpoStep />}
       </div>
     </div>

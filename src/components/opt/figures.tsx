@@ -12,6 +12,9 @@ import {
   YAxis,
 } from "recharts";
 
+import { ChevronDown } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { rowGain } from "@/data/entries";
 import type { Anatomy, Ladder, LossGap, OptEntry } from "@/data/types";
 import { formatNumber, formatSeconds, formatSpeedup, geometricMean, speedup } from "@/lib/format";
@@ -42,8 +45,10 @@ export function Figure({
   className?: string;
 }) {
   return (
-    <figure className={cn("rounded-xl border border-border bg-card", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-border px-5 py-4">
+    <figure
+      className={cn("report-figure min-w-0 rounded-lg border border-border bg-card", className)}
+    >
+      <div className="grid min-w-0 gap-3 border-b border-border px-4 py-5 sm:px-6">
         <div className="min-w-0">
           <p className="text-2xs font-semibold uppercase tracking-widest text-primary">
             Figure {n}
@@ -52,9 +57,9 @@ export function Figure({
         </div>
         {legend ? <div className="pt-0.5">{legend}</div> : null}
       </div>
-      <div className="px-5 py-5">{children}</div>
+      <div className="figure-body min-w-0 px-4 py-6 sm:px-6 sm:py-7">{children}</div>
       {caption ? (
-        <figcaption className="border-t border-border px-5 py-3 text-xs leading-relaxed text-muted-foreground">
+        <figcaption className="border-t border-border px-4 py-4 text-xs leading-[1.8] text-muted-foreground sm:px-6">
           {caption}
         </figcaption>
       ) : null}
@@ -85,23 +90,27 @@ export function Swatches({ items }: { items: { label: string; color: string; rin
 export function KpiStrip({ items }: { items: { value: string; label: string; detail: string }[] }) {
   return (
     <dl
-      className="grid overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4"
-      style={{ gap: 1 }}
+      className={cn(
+        "report-kpis grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2",
+        items.length > 2 ? "lg:grid-cols-4" : "lg:grid-cols-2",
+      )}
     >
       {items.map((item, index) => (
-        <div key={item.label} className="bg-card px-5 py-4">
+        <div key={item.label} className="min-w-0 bg-card px-5 py-5 sm:px-6 sm:py-6">
           <dt className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
             {item.label}
           </dt>
           <dd
             className={cn(
-              "num mt-2 font-semibold leading-none tracking-tight",
+              "num mt-3 font-semibold leading-none",
               index === 0 ? "text-4xl text-primary" : "text-3xl",
             )}
           >
             {item.value}
           </dd>
-          <dd className="mt-2 text-xs leading-snug text-muted-foreground">{item.detail}</dd>
+          <dd className="mt-3 max-w-[34ch] text-xs leading-relaxed text-muted-foreground">
+            {item.detail}
+          </dd>
         </div>
       ))}
     </dl>
@@ -130,7 +139,7 @@ function Axis({
   format: (v: number) => string;
 }) {
   return (
-    <div className="relative h-4">
+    <div className="report-axis relative h-4">
       {values.map((v, i) => (
         <span
           key={v}
@@ -174,8 +183,8 @@ export function SpeedupDots({ entry }: { entry: OptEntry }) {
   const grid = ticks(min, max, step);
   const pos = (v: number) => `${((v - min) / (max - min)) * 100}%`;
   return (
-    <div className="space-y-1.5">
-      <div className="grid grid-cols-[6.5rem_1fr_3.5rem] items-end gap-3 sm:grid-cols-[8rem_1fr_4rem]">
+    <div className="min-w-0 space-y-2">
+      <div className="speedup-row grid grid-cols-[5.5rem_minmax(0,1fr)_3.5rem] items-end gap-3 sm:grid-cols-[8rem_1fr_4rem]">
         <span />
         <Axis values={grid} min={min} max={max} format={(v) => `${v.toFixed(2)}x`} />
         <span />
@@ -185,7 +194,7 @@ export function SpeedupDots({ entry }: { entry: OptEntry }) {
         return (
           <div
             key={p.label}
-            className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 sm:grid-cols-[8rem_1fr_4rem]"
+            className="speedup-row grid grid-cols-[5.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 sm:grid-cols-[8rem_1fr_4rem]"
           >
             <span className="truncate text-xs text-muted-foreground">{shortLabel(p.label)}</span>
             <div
@@ -211,10 +220,10 @@ export function SpeedupDots({ entry }: { entry: OptEntry }) {
       {extra.map((p) => (
         <div
           key={p.label}
-          className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 sm:grid-cols-[8rem_1fr_4rem]"
+          className="speedup-row grid grid-cols-[5.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 sm:grid-cols-[8rem_1fr_4rem]"
         >
           <span className="truncate text-xs text-muted-foreground">{shortLabel(p.label)}</span>
-          <div className="relative flex h-7 items-center">
+          <div className="relative flex min-h-7 items-center">
             <span className="rounded-md border border-dashed border-primary/50 px-2 py-0.5 text-2xs text-muted-foreground">
               base runs out of memory · {formatNumber(p.ours, 1)} {entry.unit} here
             </span>
@@ -222,7 +231,7 @@ export function SpeedupDots({ entry }: { entry: OptEntry }) {
           <span className="num text-right text-sm font-semibold text-muted-foreground">new</span>
         </div>
       ))}
-      <div className="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-3 pt-1 sm:grid-cols-[8rem_1fr_4rem]">
+      <div className="speedup-row grid grid-cols-[5.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 pt-1 sm:grid-cols-[8rem_1fr_4rem]">
         <span className="text-xs font-semibold">Row gain</span>
         <div className="relative h-7">
           <Gridlines values={grid} min={min} max={max} />
@@ -257,9 +266,9 @@ function StackedRows({
   const grid = ticks(0, niceMax(max, step), step);
   const top = grid[grid.length - 1] ?? max;
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-2">
       {showAxis ? (
-        <div className="grid grid-cols-[3.5rem_1fr_5.5rem] items-end gap-3">
+        <div className="launch-row grid grid-cols-[2.5rem_minmax(0,1fr)_4.5rem] items-end gap-3">
           <span />
           <Axis values={grid} min={0} max={top} format={(v) => `${v} s`} />
           <span />
@@ -268,7 +277,10 @@ function StackedRows({
       {rows.map((row) => {
         const total = row.segments.reduce((sum, s) => sum + s.seconds, 0);
         return (
-          <div key={row.key} className="grid grid-cols-[3.5rem_1fr_5.5rem] items-center gap-3">
+          <div
+            key={row.key}
+            className="launch-row grid grid-cols-[2.5rem_minmax(0,1fr)_4.5rem] items-center gap-3"
+          >
             <span className="text-xs text-muted-foreground">{row.label}</span>
             <div className="relative h-8">
               <Gridlines values={grid} min={0} max={top} />
@@ -409,7 +421,7 @@ export function Waterfall({ ladder }: { ladder: Ladder }) {
   let previous = 1;
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-[minmax(0,14rem)_1fr_3.5rem] items-end gap-3">
+      <div className="waterfall-row grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_3.5rem] items-end gap-3">
         <span />
         <Axis values={grid} min={min} max={max} format={(v) => `${v.toFixed(2)}x`} />
         <span />
@@ -423,7 +435,7 @@ export function Waterfall({ ladder }: { ladder: Ladder }) {
         return (
           <div
             key={stage.label}
-            className="grid grid-cols-[minmax(0,14rem)_1fr_3.5rem] items-center gap-3"
+            className="waterfall-row grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_3.5rem] items-center gap-3"
           >
             <div className="min-w-0">
               <p className="text-sm font-medium leading-tight">{stage.label}</p>
@@ -465,7 +477,7 @@ export function Waterfall({ ladder }: { ladder: Ladder }) {
           </div>
         );
       })}
-      <div className="grid grid-cols-[minmax(0,14rem)_1fr_3.5rem] items-center gap-3 border-t border-border pt-2">
+      <div className="waterfall-row grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_3.5rem] items-center gap-3 border-t border-border pt-2">
         <p className="text-sm font-semibold">Submitted row gain</p>
         <div className="relative h-9">
           <Gridlines values={grid} min={min} max={max} />
@@ -495,8 +507,8 @@ export function MemoryDumbbell({
   const grid = ticks(0, max, 20);
   const pos = (v: number) => (v / max) * 100;
   return (
-    <div className="space-y-1.5">
-      <div className="grid grid-cols-[6.5rem_1fr_5.5rem] items-end gap-3 sm:grid-cols-[8rem_1fr_6.5rem]">
+    <div className="min-w-0 space-y-2">
+      <div className="memory-row grid grid-cols-[5rem_minmax(0,1fr)_4rem] items-end gap-3 sm:grid-cols-[8rem_1fr_6.5rem]">
         <span />
         <Axis values={grid} min={0} max={max} format={(v) => `${v}`} />
         <span className="text-right text-2xs text-muted-foreground">layers kept</span>
@@ -509,7 +521,7 @@ export function MemoryDumbbell({
         return (
           <div
             key={p.label}
-            className="grid grid-cols-[6.5rem_1fr_5.5rem] items-center gap-3 sm:grid-cols-[8rem_1fr_6.5rem]"
+            className="memory-row grid grid-cols-[5rem_minmax(0,1fr)_4rem] items-center gap-3 sm:grid-cols-[8rem_1fr_6.5rem]"
           >
             <span className="truncate text-xs text-muted-foreground">{shortLabel(p.label)}</span>
             <div
@@ -559,7 +571,7 @@ export function MemoryDumbbell({
           </div>
         );
       })}
-      <div className="grid grid-cols-[6.5rem_1fr_5.5rem] gap-3 sm:grid-cols-[8rem_1fr_6.5rem]">
+      <div className="memory-row grid grid-cols-[5rem_minmax(0,1fr)_4rem] gap-3 sm:grid-cols-[8rem_1fr_6.5rem]">
         <span />
         <p className="text-center text-2xs text-muted-foreground">peak allocated GiB</p>
         <span />
@@ -662,29 +674,62 @@ export function ContentsRail({ items }: { items: { id: string; label: string }[]
     }
     return () => observer.disconnect();
   }, [items]);
+  const [open, setOpen] = React.useState(false);
+  const navigate = (id: string) => {
+    setOpen(false);
+    document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+      block: "start",
+    });
+  };
   return (
-    <nav aria-label="Contents" className="sticky top-20 space-y-0.5 text-sm">
-      <p className="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+    <nav aria-label="Contents" className="contents-menu text-sm lg:sticky lg:top-24">
+      <Button
+        variant="ghost"
+        aria-expanded={open}
+        aria-controls="report-contents-list"
+        onClick={() => setOpen(!open)}
+        className="h-11 w-full justify-between rounded-lg border border-border bg-background px-4 lg:hidden"
+      >
+        <span className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+          Contents
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "h-4 w-4 transition-transform motion-reduce:transition-none",
+            open && "rotate-180",
+          )}
+        />
+      </Button>
+      <p className="mb-4 hidden text-2xs font-semibold uppercase tracking-widest text-muted-foreground lg:block">
         Contents
       </p>
-      {items.map((item, index) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() =>
-            document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth", block: "start" })
-          }
-          className={cn(
-            "flex w-full items-baseline gap-2 rounded-md border-l-2 px-2 py-1 text-left transition-colors",
-            active === item.id
-              ? "border-primary bg-primary/5 text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <span className="num w-4 shrink-0 text-2xs">{index + 1}</span>
-          <span className="leading-snug">{item.label}</span>
-        </button>
-      ))}
+      <div
+        id="report-contents-list"
+        className={cn("contents-list mt-2 space-y-1 lg:mt-0 lg:block", open ? "block" : "hidden")}
+      >
+        {items.map((item, index) => (
+          <Button
+            key={item.id}
+            type="button"
+            variant="ghost"
+            onClick={() => navigate(item.id)}
+            aria-current={active === item.id ? "location" : undefined}
+            className={cn(
+              "h-auto min-h-10 w-full items-baseline justify-start gap-3 whitespace-normal rounded-none border-l-2 px-3 py-2 text-left text-sm font-normal motion-reduce:transition-none",
+              active === item.id
+                ? "border-primary bg-primary/5 text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span className="num w-4 shrink-0 text-2xs">{index + 1}</span>
+            <span className="min-w-0 leading-snug">{item.label}</span>
+          </Button>
+        ))}
+      </div>
     </nav>
   );
 }

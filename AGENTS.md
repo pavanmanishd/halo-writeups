@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,10 +28,13 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Halo writeups
+
 - Entry numbers live only in `src/data/` (one typed file per entry, registry in `entries.ts`); components derive everything. Why: one source of truth for charts, tables and gains.
 - Entry pages are one dynamic route `src/routes/$slug.tsx` that looks the slug up in the registry. Why: adding an entry needs no new route file.
 - Old hash links (`/#/<slug>`) are rewritten to `/<slug>` by the inline script in `__root.tsx`. Why: keep previously shared links working.
 - Recharts stays on v2. Why: the template's `ui/chart.tsx` and the existing tooltip formatters are typed for v2.
+- Optimization report presentation is scoped to report classes; mobile contents reuse the desktop section list and only mechanism diagrams scroll horizontally. Why: preserve entry content and chart calculations while allowing narrow-screen reading.

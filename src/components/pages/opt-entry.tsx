@@ -102,7 +102,7 @@ function SectionHead({
   lead?: string | undefined;
 }) {
   return (
-    <header id={id} className="scroll-mt-20 space-y-2">
+    <header id={id} className="report-section-head scroll-mt-32 space-y-3 lg:scroll-mt-24">
       <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
         <span className="num text-primary">{String(n).padStart(2, "0")}</span>
         <span className="mx-2" aria-hidden>
@@ -110,7 +110,7 @@ function SectionHead({
         </span>
         {kicker}
       </p>
-      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="text-xl font-semibold leading-snug sm:text-2xl">{title}</h2>
       {lead ? (
         <p className="max-w-[68ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
           {lead}
@@ -128,14 +128,14 @@ function ChangeCard({ change, index }: { change: Change; index: number }) {
     { label: "Measured", value: change.effect },
   ].filter((row): row is { label: string; value: string } => Boolean(row.value));
   return (
-    <article className="rounded-xl border border-border bg-card">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-3.5">
+    <article className="rounded-lg border border-border bg-card">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 border-b border-border px-5 py-3.5">
         <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
           {index + 1}
         </span>
-        <h3 className="text-[0.9375rem] font-semibold">{change.what}</h3>
+        <h3 className="min-w-0 text-[0.9375rem] font-semibold leading-relaxed">{change.what}</h3>
         {change.flag ? (
-          <code className="ml-auto rounded bg-muted px-1.5 py-0.5 font-mono text-[0.75rem] text-muted-foreground">
+          <code className="col-start-2 w-fit max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-[0.75rem] text-muted-foreground">
             {change.flag}
           </code>
         ) : null}
@@ -156,7 +156,7 @@ function ChangeCard({ change, index }: { change: Change; index: number }) {
 
 function Details({ summary, children }: { summary: string; children: React.ReactNode }) {
   return (
-    <details className="group rounded-xl border border-border bg-card">
+    <details className="group rounded-lg border border-border bg-card">
       <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium">
         {summary}
         <span
@@ -202,8 +202,8 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
   const number = (id: string) => sections.findIndex((s) => s.id === id) + 1;
 
   return (
-    <article className="animate-fade-in">
-      <header className="space-y-6 pb-10">
+    <article className="report animate-fade-in">
+      <header className="report-header space-y-7 pb-12 md:pb-16">
         <div className="flex flex-wrap items-center gap-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
           <Link to="/" className="hover:text-foreground">
             Halo writeups
@@ -215,10 +215,10 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
           <span aria-hidden>·</span>
           <span className="font-mono normal-case tracking-normal">{entry.slug}</span>
         </div>
-        <h1 className="max-w-[22ch] text-balance text-3xl font-semibold leading-[1.1] tracking-tight md:text-[2.75rem]">
+        <h1 className="max-w-[22ch] text-balance text-3xl font-semibold leading-[1.16] md:text-[2.75rem]">
           {entry.title}
         </h1>
-        <p className="max-w-[66ch] text-lg leading-relaxed text-muted-foreground">
+        <p className="max-w-[66ch] text-base leading-[1.8] text-muted-foreground sm:text-lg">
           {entry.summary}
         </p>
         {entry.kpis?.length ? <KpiStrip items={entry.kpis} /> : <DefaultKpis entry={entry} />}
@@ -227,19 +227,19 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
         </div>
       </header>
 
-      <div className="grid gap-12 lg:grid-cols-[11.5rem_minmax(0,1fr)]">
-        <aside className="hidden lg:block">
+      <div className="grid gap-8 lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-12">
+        <aside className="report-contents min-w-0">
           <ContentsRail items={sections} />
         </aside>
 
-        <div className="min-w-0 space-y-16">
+        <div className="report-body min-w-0 space-y-14 md:space-y-20">
           {entry.inShort?.length || entry.abstract?.length ? (
             <section className="space-y-6">
               <SectionHead n={number("summary")} id="summary" kicker="Summary" title="In short" />
               {entry.inShort?.length ? (
                 <ol className="grid gap-3 md:grid-cols-3">
                   {entry.inShort.map((line, i) => (
-                    <li key={line} className="rounded-xl border border-primary/25 bg-primary/5 p-4">
+                    <li key={line} className="rounded-lg border border-primary/25 bg-primary/5 p-4">
                       <span className="num text-xs font-bold text-primary">{i + 1}</span>
                       <p className="mt-1.5 text-sm leading-relaxed">{line}</p>
                     </li>
@@ -439,7 +439,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
                 </div>
               </Details>
             ) : null}
-            <div className={correctness ? "rounded-xl border border-border bg-card p-5" : ""}>
+            <div className={correctness ? "rounded-lg border border-border bg-card p-5" : ""}>
               <h3 className="mb-3 text-sm font-semibold">Differences from the base</h3>
               <BulletList items={entry.differences} />
             </div>
