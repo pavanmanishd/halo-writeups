@@ -323,7 +323,7 @@ function GrpoStep() {
       </Label>
       <Box x={14} y={56} w={110} title="Forward" sub="eager kernels" />
       <Arrow x1={124} y1={79} x2={138} y2={79} />
-      <Box x={140} y={56} w={110} title="Backward" sub="+ RNG-state save" />
+      <Box x={140} y={56} w={110} title="Backward" sub="recompute, RNG save" />
       <Arrow x1={250} y1={79} x2={264} y2={79} />
       <Box x={266} y={56} w={130} title="Clip, then AdamW" sub="separate passes" />
 
@@ -342,9 +342,9 @@ function GrpoStep() {
         y={56}
         w={130}
         title="Replay one graph"
-        sub="forward and backward"
+        sub="flash, no recompute"
         changed
-        badges={[5, 2]}
+        badges={[7, 6, 5, 2]}
       />
       <Arrow x1={682} y1={79} x2={694} y2={79} />
       <Box
@@ -357,10 +357,10 @@ function GrpoStep() {
         badges={[4, 3]}
       />
       <text x={424} y={124} fontSize={10.5} fill={MUTED}>
-        GPU test: a replayed step takes 40 ms against 250 ms eager,
+        On the row a step takes 69 ms against 234 ms on the base,
       </text>
       <text x={424} y={139} fontSize={10.5} fill={MUTED}>
-        with equal loss and gradient norm over 12 steps
+        optimizer included, with equal step-1 loss and gradient norm
       </text>
 
       <Label x={14} y={160}>
@@ -403,9 +403,9 @@ function GrpoStep() {
         y={172}
         w={204}
         title="One varlen attention call"
-        sub="FlashAttention 3, deterministic"
+        sub="FlashAttention 3, no recompute"
         changed
-        badges={[1]}
+        badges={[6, 1]}
       />
 
       <Label x={14} y={282}>
@@ -423,13 +423,13 @@ function GrpoStep() {
         1 to 4 s per map, whatever its size
       </text>
 
-      <Box x={424} y={294} w={114} title="Imports" sub="only what runs" changed badges={[8]} />
+      <Box x={424} y={294} w={114} title="Imports" sub="only what runs" changed badges={[11]} />
       <Arrow x1={538} y1={317} x2={550} y2={317} />
-      <Box x={552} y={294} w={130} title="Dataset maps" sub="in the process" changed badges={[6]} />
+      <Box x={552} y={294} w={130} title="Dataset maps" sub="train split only" changed badges={[9, 8]} />
       <Arrow x1={682} y1={317} x2={694} y2={317} />
-      <Box x={696} y={294} w={116} title="Tokenize" sub="one batched call" changed badges={[7]} />
+      <Box x={696} y={294} w={116} title="Tokenize" sub="one batched call" changed badges={[10]} />
       <text x={424} y={364} fontSize={10.5} fill={MUTED}>
-        start-up 54.6 to 42.7 s at batch 1, 54.7 to 40.0 s at batch 8
+        start-up 59.1 to 42.8 s at batch 1, 57.9 to 36.4 s at batch 8
       </text>
     </svg>
   );
