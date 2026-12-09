@@ -425,7 +425,15 @@ function GrpoStep() {
 
       <Box x={424} y={294} w={114} title="Imports" sub="only what runs" changed badges={[11]} />
       <Arrow x1={538} y1={317} x2={550} y2={317} />
-      <Box x={552} y={294} w={130} title="Dataset maps" sub="train split only" changed badges={[9, 8]} />
+      <Box
+        x={552}
+        y={294}
+        w={130}
+        title="Dataset maps"
+        sub="train split only"
+        changed
+        badges={[9, 8]}
+      />
       <Arrow x1={682} y1={317} x2={694} y2={317} />
       <Box x={696} y={294} w={116} title="Tokenize" sub="one batched call" changed badges={[10]} />
       <text x={424} y={364} fontSize={10.5} fill={MUTED}>
