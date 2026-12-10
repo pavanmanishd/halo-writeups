@@ -44,6 +44,8 @@ function readingMinutes(entry: OptEntry) {
     ...entry.changes.flatMap((c) => [c.why, c.how, c.numerics, c.effect ?? ""]),
     ...entry.differences,
     ...(entry.headroom ?? []),
+    ...(entry.dropped ?? []),
+    entry.history?.lead ?? "",
   ].join(" ");
   return Math.max(3, Math.round(text.split(/\s+/).length / 220) + 2);
 }
@@ -149,10 +151,14 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
     { id: "results", label: "Results", show: true },
     { id: "time", label: "Where the time goes", show: true },
     { id: "how", label: "How it works", show: true },
-    { id: "built", label: "How the gain was built", show: Boolean(entry.ladder) },
+    { id: "built", label: "How the gain was built", show: Boolean(entry.ladder || entry.history) },
     { id: "memory", label: "Memory", show: hasPlan },
     { id: "correctness", label: "Correctness", show: true },
-    { id: "headroom", label: "What is left", show: Boolean(entry.headroom?.length) },
+    {
+      id: "headroom",
+      label: "What is left",
+      show: Boolean(entry.headroom?.length || entry.dropped?.length),
+    },
     { id: "reproduce", label: "Reproduce", show: true },
     { id: "appendix", label: "Setup, terms, limits", show: true },
   ].filter((s) => s.show);
@@ -331,6 +337,44 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             </>
           ) : null}
 
+          {!entry.ladder && entry.history ? (
+            <>
+              <SectionHead
+                n={number("built")}
+                id="built"
+                title="How the gain was built"
+                lead={entry.history.lead}
+              />
+              <div className="scroll-x mb-4 overflow-x-auto">
+                <table>
+                  <thead>
+                    <tr>
+                      {entry.history.columns.map((c, i) => (
+                        <th key={c} className={i === 0 ? undefined : "text-right"}>
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entry.history.rows.map((row) => (
+                      <tr key={row[0]}>
+                        {row.map((cell, i) => (
+                          <td key={i} className={i === 0 ? undefined : "num text-right"}>
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {entry.history.caption ? (
+                <p className="text-[14px] text-muted-foreground">{entry.history.caption}</p>
+              ) : null}
+            </>
+          ) : null}
+
           {hasPlan ? (
             <>
               <SectionHead
@@ -399,10 +443,16 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             </ul>
           </Callout>
 
-          {entry.headroom?.length ? (
+          {entry.headroom?.length || entry.dropped?.length ? (
             <>
               <SectionHead n={number("headroom")} id="headroom" title="What is left" />
-              <BulletList items={entry.headroom} />
+              {entry.headroom?.length ? <BulletList items={entry.headroom} /> : null}
+              {entry.dropped?.length ? (
+                <>
+                  <h3>Tried and dropped</h3>
+                  <BulletList items={entry.dropped} />
+                </>
+              ) : null}
             </>
           ) : null}
 

@@ -410,7 +410,9 @@ export function NumericsTable({ rows }: { rows: NumericsRow[] }) {
             </TableCell>
             <TableCell className="num text-right">{(r.meanOurs - r.meanBase).toFixed(4)}</TableCell>
             <TableCell className="num whitespace-nowrap text-right text-muted-foreground">
-              {r.baseRange[0].toFixed(4)} to {r.baseRange[1].toFixed(4)}
+              {r.baseRange[0] === r.baseRange[1]
+                ? `${r.baseRange[0].toFixed(4)}, all equal`
+                : `${r.baseRange[0].toFixed(4)} to ${r.baseRange[1].toFixed(4)}`}
             </TableCell>
           </TableRow>
         ))}

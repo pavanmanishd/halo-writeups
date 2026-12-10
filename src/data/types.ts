@@ -202,6 +202,15 @@ export interface OptEntry {
   numericsNote?: string;
   /** What is still on the table, from the profile. */
   headroom?: string[];
+  /** Ideas built or measured and left out, with the reason. */
+  dropped?: string[];
+  /** The build order as a table, for entries whose stages are not comparable full rows. */
+  history?: {
+    lead: string;
+    columns: string[];
+    rows: string[][];
+    caption?: string;
+  };
   /** One launch phase by phase, at one or more points. */
   anatomy?: Anatomy[];
   anatomyTitle?: string;
@@ -285,6 +294,8 @@ export interface FtEntry {
     before: number;
     after: number;
     items: string[];
+    /** Per-area results, when the check reports them. */
+    areas?: { label: string; prompts: number; before: number; after: number }[];
     note?: string;
   };
   data: { label: string; value: string }[];

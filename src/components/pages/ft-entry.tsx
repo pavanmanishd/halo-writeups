@@ -256,6 +256,20 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
                         {entry.generalCheck.after.toFixed(3)}
                       </td>
                     </tr>
+                    {entry.generalCheck.areas?.map((area) => (
+                      <tr key={area.label}>
+                        <td className="whitespace-nowrap pl-4">{area.label}</td>
+                        <td>
+                          {area.prompts} prompt{area.prompts === 1 ? "" : "s"}
+                        </td>
+                        <td className="num whitespace-nowrap text-right">
+                          {area.before.toFixed(3)}
+                        </td>
+                        <td className="num whitespace-nowrap text-right">
+                          {area.after.toFixed(3)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
