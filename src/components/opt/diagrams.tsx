@@ -4,9 +4,9 @@ const FG = "var(--foreground)";
 const MUTED = "var(--muted-foreground)";
 const BORDER = "var(--border)";
 const CARD = "var(--card)";
-const PRIMARY = "var(--primary)";
-const PRIMARY_SOFT = "color-mix(in oklab, var(--primary) 10%, transparent)";
-const PRIMARY_FG = "var(--primary-foreground)";
+const PRIMARY = "var(--chart-1)";
+const PRIMARY_SOFT = "var(--yellow-dim)";
+const PRIMARY_FG = "var(--on-ours)";
 
 function Box({
   x,

@@ -12,9 +12,6 @@ import {
   YAxis,
 } from "recharts";
 
-import { ChevronDown } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
 import { rowGain } from "@/data/entries";
 import type { Anatomy, Ladder, LossGap, OptEntry } from "@/data/types";
 import { formatNumber, formatSeconds, formatSpeedup, geometricMean, speedup } from "@/lib/format";
@@ -28,12 +25,14 @@ function shortLabel(label: string) {
   return label.replace("seq ", "").replace(", batch ", " × ");
 }
 
-/** A numbered figure: a title that states the finding, the chart, and a caption on how to read it. */
+/** A numbered figure: the chart on a slab, then "Figure n." with its finding and how to read it. */
 export function Figure({
   n,
   title,
   caption,
   legend,
+  label,
+  wide = false,
   children,
   className,
 }: {
@@ -41,26 +40,21 @@ export function Figure({
   title: string;
   caption?: React.ReactNode;
   legend?: React.ReactNode;
+  label?: string;
+  wide?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <figure className={cn("report-figure min-w-0 space-y-3", className)}>
-      <div className="soft-panel min-w-0">
-        <div className="grid min-w-0 gap-3 px-5 pb-1 pt-6 sm:px-8 sm:pt-7">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-primary">Figure {n}</p>
-            <p className="display mt-1.5 text-[1.25rem] leading-snug text-foreground">{title}</p>
-          </div>
-          {legend ? <div className="pt-1">{legend}</div> : null}
-        </div>
-        <div className="figure-body min-w-0 px-5 pb-7 pt-5 sm:px-8 sm:pb-8">{children}</div>
+    <figure className={cn("fig", wide && "wide", className)}>
+      <div className="fig-stage min-w-0">
+        {label ? <div className="fig-label">{label}</div> : null}
+        {legend ? <div className="mb-4">{legend}</div> : null}
+        <div className="figure-body min-w-0">{children}</div>
       </div>
-      {caption ? (
-        <figcaption className="max-w-[72ch] px-1 text-sm leading-[1.75] text-muted-foreground">
-          {caption}
-        </figcaption>
-      ) : null}
+      <figcaption>
+        <b>Figure {n}.</b> {title.replace(/[.:]$/, "")}.{caption ? <> {caption}</> : null}
+      </figcaption>
     </figure>
   );
 }
@@ -87,29 +81,14 @@ export function Swatches({ items }: { items: { label: string; color: string; rin
 
 export function KpiStrip({ items }: { items: { value: string; label: string; detail: string }[] }) {
   return (
-    <dl
-      className={cn(
-        "report-kpis soft-panel grid gap-y-6 px-6 py-7 sm:grid-cols-2 sm:gap-x-8 sm:px-8",
-        items.length > 2 ? "lg:grid-cols-4" : "lg:grid-cols-2",
-      )}
-    >
+    <dl className={cn("stats", items.length === 3 && "is-3", items.length > 3 && "is-4")}>
       {items.map((item, index) => (
-        <div
-          key={item.label}
-          className={cn("min-w-0", index > 0 && "lg:border-l lg:border-border lg:pl-8")}
-        >
-          <dt className="kicker">{item.label}</dt>
-          <dd
-            className={cn(
-              "display num mt-2 leading-none",
-              index === 0 ? "text-[2.75rem] text-primary" : "text-[2.25rem] text-foreground",
-            )}
-          >
-            {item.value}
+        <div key={item.label} className={cn("stat", index === 0 && "is-key")}>
+          <dd className="m-0">
+            <b>{item.value}</b>
           </dd>
-          <dd className="mt-3 max-w-[30ch] text-sm leading-relaxed text-muted-foreground">
-            {item.detail}
-          </dd>
+          <dt className="k">{item.label}</dt>
+          {item.detail ? <dd className="d m-0">{item.detail}</dd> : null}
         </div>
       ))}
     </dl>
@@ -223,7 +202,7 @@ export function SpeedupDots({ entry }: { entry: OptEntry }) {
         >
           <span className="truncate text-xs text-muted-foreground">{shortLabel(p.label)}</span>
           <div className="relative flex min-h-7 items-center">
-            <span className="rounded-md border border-dashed border-primary/50 px-2 py-0.5 text-2xs text-muted-foreground">
+            <span className="rounded-md border border-dashed border-edge px-2 py-0.5 text-2xs text-muted-foreground">
               base runs out of memory · {formatNumber(p.ours, 1)} {entry.unit} here
             </span>
           </div>
@@ -240,7 +219,9 @@ export function SpeedupDots({ entry }: { entry: OptEntry }) {
             style={{ left: 0, width: pos(gain), background: OURS }}
           />
         </div>
-        <span className="num text-right text-sm font-bold text-primary">{formatSpeedup(gain)}</span>
+        <span className="num text-right text-sm font-bold text-foreground">
+          {formatSpeedup(gain)}
+        </span>
       </div>
     </div>
   );
@@ -303,8 +284,7 @@ function StackedRows({
                             (s.seconds / top) * 100 < 16 && "hidden sm:inline",
                           )}
                           style={{
-                            color:
-                              s.fill === OURS ? "var(--primary-foreground)" : "var(--foreground)",
+                            color: s.fill === OURS ? "var(--on-ours)" : "var(--foreground)",
                           }}
                         >
                           {s.seconds.toFixed(1)}
@@ -340,8 +320,6 @@ export function LaunchAnatomy({ anatomy }: { anatomy: Anatomy[] }) {
     <div className="space-y-5">
       <Swatches items={labels.map((label, i) => ({ label, color: PHASE_FILLS[i] ?? OURS }))} />
       {anatomy.map((a, index) => {
-        const totalBase = a.base.reduce((s, p) => s + p.seconds, 0);
-        const totalOurs = a.ours.reduce((s, p) => s + p.seconds, 0);
         return (
           <div key={a.point} className="space-y-1">
             <p className="text-xs font-semibold">{a.point}</p>
@@ -358,7 +336,7 @@ export function LaunchAnatomy({ anatomy }: { anatomy: Anatomy[] }) {
                   key: "o",
                   label: "Ours",
                   segments: a.ours.map((p, i) => ({ ...p, fill: PHASE_FILLS[i] ?? OURS })),
-                  note: `${formatSpeedup(speedup(totalBase, totalOurs))} faster`,
+                  note: "one launch",
                 },
               ]}
             />
@@ -464,10 +442,7 @@ export function Waterfall({ ladder }: { ladder: Ladder }) {
                 }}
               >
                 {width > 9 ? (
-                  <span
-                    className="num text-2xs font-bold"
-                    style={{ color: "var(--primary-foreground)" }}
-                  >
+                  <span className="num text-2xs font-bold" style={{ color: "var(--on-ours)" }}>
                     ×{factor.toFixed(2)}
                   </span>
                 ) : null}
@@ -484,11 +459,11 @@ export function Waterfall({ ladder }: { ladder: Ladder }) {
         <div className="relative h-9">
           <Gridlines values={grid} min={min} max={max} />
           <div
-            className="absolute top-1/2 h-6 -translate-y-1/2 rounded-md bg-primary"
-            style={{ left: 0, width: `${pos(final)}%` }}
+            className="absolute top-1/2 h-6 -translate-y-1/2 rounded-md"
+            style={{ left: 0, width: `${pos(final)}%`, background: OURS }}
           />
         </div>
-        <span className="num text-right text-sm font-bold text-primary">
+        <span className="num text-right text-sm font-bold text-foreground">
           {formatSpeedup(final)}
         </span>
       </div>
@@ -534,7 +509,7 @@ export function MemoryDumbbell({
               {budget ? (
                 <span
                   aria-hidden
-                  className="absolute inset-y-0 border-l border-dashed border-primary/60"
+                  className="absolute inset-y-0 border-l border-dashed border-muted-foreground/70"
                   style={{ left: `${pos(budget)}%` }}
                 />
               ) : null}
@@ -657,9 +632,10 @@ export function LossGapChart({ gap }: { gap: LossGap }) {
   );
 }
 
-/** Contents rail that tracks the section in view. */
+/** The writeup's sections beside the column on wide screens; it fades while a wide figure passes. */
 export function ContentsRail({ items }: { items: { id: string; label: string }[] }) {
   const [active, setActive] = React.useState(items[0]?.id ?? "");
+  const [covered, setCovered] = React.useState(false);
   React.useEffect(() => {
     const seen = new Map<string, boolean>();
     const observer = new IntersectionObserver(
@@ -668,65 +644,57 @@ export function ContentsRail({ items }: { items: { id: string; label: string }[]
         const first = items.find((item) => seen.get(item.id));
         if (first) setActive(first.id);
       },
-      { rootMargin: "-80px 0px -60% 0px" },
+      { rootMargin: "0px 0px -70% 0px" },
     );
     for (const item of items) {
       const el = document.getElementById(item.id);
       if (el) observer.observe(el);
     }
-    return () => observer.disconnect();
+    const over = new Set<Element>();
+    const wide = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) over.add(e.target);
+          else over.delete(e.target);
+        }
+        setCovered(over.size > 0);
+      },
+      { rootMargin: "-96px 0px -40% 0px" },
+    );
+    for (const el of document.querySelectorAll(".article .wide")) wide.observe(el);
+    return () => {
+      observer.disconnect();
+      wide.disconnect();
+    };
   }, [items]);
-  const [open, setOpen] = React.useState(false);
-  const navigate = (id: string) => {
-    setOpen(false);
-    document.getElementById(id)?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-      block: "start",
-    });
-  };
   return (
-    <nav aria-label="Contents" className="contents-menu text-sm lg:sticky lg:top-24">
-      <Button
-        variant="ghost"
-        aria-expanded={open}
-        aria-controls="report-contents-list"
-        onClick={() => setOpen(!open)}
-        className="h-11 w-full justify-between rounded-xl bg-surface px-4 lg:hidden"
-      >
-        <span className="text-sm font-medium text-muted-foreground">On this page</span>
-        <ChevronDown
-          aria-hidden
-          className={cn(
-            "h-4 w-4 transition-transform motion-reduce:transition-none",
-            open && "rotate-180",
-          )}
-        />
-      </Button>
-      <p className="kicker mb-3 hidden lg:block">On this page</p>
-      <div
-        id="report-contents-list"
-        className={cn("contents-list mt-2 space-y-1 lg:mt-0 lg:block", open ? "block" : "hidden")}
-      >
-        {items.map((item) => (
-          <Button
-            key={item.id}
-            type="button"
-            variant="ghost"
-            onClick={() => navigate(item.id)}
-            aria-current={active === item.id ? "location" : undefined}
-            className={cn(
-              "h-auto min-h-9 w-full items-baseline justify-start gap-3 whitespace-normal rounded-none border-l px-3 py-1.5 text-left text-[0.875rem] font-normal hover:bg-transparent motion-reduce:transition-none",
-              active === item.id
-                ? "border-primary text-foreground"
-                : "border-border text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <span className="min-w-0 leading-snug">{item.label}</span>
-          </Button>
+    <nav aria-label="Contents" className={cn("rail", covered && "is-covered")}>
+      <p className="rail-title">Contents</p>
+      <ol>
+        {items.map((item, i) => (
+          <li key={item.id}>
+            <a href={`#${item.id}`} aria-current={active === item.id ? "location" : undefined}>
+              {i + 1} {item.label}
+            </a>
+          </li>
         ))}
-      </div>
+      </ol>
+    </nav>
+  );
+}
+
+/** The same contents as a box at the top of the column, for screens without room for the rail. */
+export function Toc({ items }: { items: { id: string; label: string }[] }) {
+  return (
+    <nav aria-label="Contents" className="toc">
+      <p className="toc-title">Contents</p>
+      <ol>
+        {items.map((item) => (
+          <li key={item.id}>
+            <a href={`#${item.id}`}>{item.label}</a>
+          </li>
+        ))}
+      </ol>
     </nav>
   );
 }

@@ -9,7 +9,7 @@ export const Table = React.forwardRef<
   <div className={cn("w-full overflow-x-auto", containerClassName)}>
     <table
       ref={ref}
-      className={cn("w-full caption-bottom border-collapse text-sm", className)}
+      className={cn("w-full caption-bottom border-collapse text-[14px]", className)}
       {...props}
     />
   </div>
@@ -38,11 +38,7 @@ export const TableRow = React.forwardRef<
 >(({ className, highlight, ...props }, ref) => (
   <tr
     ref={ref}
-    className={cn(
-      "border-b border-border transition-colors",
-      highlight && "font-medium",
-      className,
-    )}
+    className={cn("border-b border-border", highlight && "font-medium text-foreground", className)}
     {...props}
   />
 ));
@@ -55,7 +51,7 @@ export const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 whitespace-nowrap border-b border-border px-3 text-left align-middle text-[0.8125rem] font-medium text-muted-foreground",
+      "whitespace-nowrap border-b border-edge py-2 pr-3 text-left align-bottom text-[13px] font-medium text-muted-foreground",
       className,
     )}
     {...props}
@@ -67,6 +63,6 @@ export const TableCell = React.forwardRef<
   HTMLTableCellElement,
   React.TdHTMLAttributes<HTMLTableCellElement>
 >(({ className, ...props }, ref) => (
-  <td ref={ref} className={cn("px-3 py-3 align-middle text-[0.9375rem]", className)} {...props} />
+  <td ref={ref} className={cn("py-2 pr-3 align-top", className)} {...props} />
 ));
 TableCell.displayName = "TableCell";

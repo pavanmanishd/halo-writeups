@@ -139,7 +139,7 @@ export function PhaseTable({ entry }: { entry: OptEntry }) {
                 {measured ? (
                   formatSpeedup(speedup(phase.baseSeconds as number, phase.oursSeconds as number))
                 ) : (
-                  <span className="text-muted-foreground">1.00x, not changed</span>
+                  <span className="text-muted-foreground">not timed</span>
                 )}
               </TableCell>
               <TableCell className="num text-right text-muted-foreground">

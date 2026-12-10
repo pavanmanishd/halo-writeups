@@ -1,7 +1,5 @@
 import * as React from "react";
-import { Check, Copy } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import type { Command } from "@/data/types";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +8,7 @@ function CopyButton({ value }: { value: string }) {
 
   React.useEffect(() => {
     if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 2000);
+    const timer = window.setTimeout(() => setCopied(false), 1400);
     return () => window.clearTimeout(timer);
   }, [copied]);
 
@@ -24,30 +22,28 @@ function CopyButton({ value }: { value: string }) {
   }
 
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={copy}
-      className="text-muted-foreground hover:text-foreground"
-      aria-label={copied ? "Copied" : "Copy to clipboard"}
-    >
-      {copied ? (
-        <Check aria-hidden className="h-3.5 w-3.5" />
-      ) : (
-        <Copy aria-hidden className="h-3.5 w-3.5" />
-      )}
-      <span>{copied ? "Copied" : "Copy"}</span>
-    </Button>
+    <button type="button" className="code-copy" onClick={copy}>
+      {copied ? "Copied" : "Copy"}
+    </button>
   );
 }
 
-export function CodeBlock({ code, className }: { code: string; className?: string }) {
+export function CodeBlock({
+  code,
+  label = "shell",
+  className,
+}: {
+  code: string;
+  label?: string;
+  className?: string;
+}) {
   return (
-    <div className={cn("group relative rounded-xl bg-surface", className)}>
-      <div className="absolute right-2 top-2 opacity-80 transition-opacity group-hover:opacity-100">
+    <div className={cn("code-block", className)}>
+      <div className="code-bar">
+        <span>{label}</span>
         <CopyButton value={code} />
       </div>
-      <pre className="overflow-x-auto px-4 pb-4 pt-10 font-mono text-[0.8125rem] leading-relaxed">
+      <pre>
         <code>{code}</code>
       </pre>
     </div>
@@ -56,14 +52,16 @@ export function CodeBlock({ code, className }: { code: string; className?: strin
 
 export function CommandList({ commands }: { commands: Command[] }) {
   return (
-    <div className="space-y-4">
+    <>
       {commands.map((command) => (
-        <div key={command.label} className="space-y-2">
-          <p className="text-sm font-medium text-foreground">{command.label}</p>
+        <div key={command.label}>
+          <h4>{command.label}</h4>
           <CodeBlock code={command.code} />
-          {command.note ? <p className="text-sm text-muted-foreground">{command.note}</p> : null}
+          {command.note ? (
+            <p className="text-[14px] text-muted-foreground">{command.note}</p>
+          ) : null}
         </div>
       ))}
-    </div>
+    </>
   );
 }

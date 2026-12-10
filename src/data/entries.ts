@@ -51,13 +51,22 @@ const optNames: Record<string, string> = {
 };
 
 const optNotes: Record<string, string> = {
-  "opt-nemotron": "16 CPUs, raw-text tokenization, 10.95x on the row",
-  "opt-meta": "1 H200, LoRA SFT step time, six switches, 1.43x per whole launch",
-  "opt-mistral": "16 CPUs, raw-text tokenization, 9.66x on the row",
-  "opt-gpt-oss": "16 CPUs, data processing, 8.70x on the row",
-  "opt-gemma": "16 CPUs, data processing, 6.19x on the row",
-  "opt-hf": "1 H200, offline GRPO step time and start-up, 1.84x per whole launch",
-  "opt-inkling": "1 H200, LoRA SFT step time, Triton kernels and fused norms",
+  "opt-nemotron": "Tokenizing raw text on 16 CPUs",
+  "opt-meta": "LoRA fine-tuning steps on one H200",
+  "opt-mistral": "Tokenizing raw text on 16 CPUs",
+  "opt-gpt-oss": "Building the training dataset on 16 CPUs",
+  "opt-gemma": "Building the training dataset on 16 CPUs",
+  "opt-hf": "Reinforcement-learning steps and start-up on one H200",
+  "opt-inkling": "LoRA fine-tuning steps on one H200",
+};
+
+/** Plain names for the manifest's category keys. */
+export const categoryLabel: Record<string, string> = {
+  tokenization: "Tokenization",
+  "data-processing": "Data processing",
+  "sft-step-time": "Training step",
+  other: "Training step and start-up",
+  "sft, LoRA": "Fine-tune",
 };
 
 export const optCards: EntryCard[] = optEntries.map((entry) => ({
@@ -88,16 +97,16 @@ export const ftCards: EntryCard[] = ftEntries.map((entry) => ({
   name: ftNames[entry.slug] ?? entry.title,
   headline: entry.headline.after,
   what: ftNotes[entry.slug] ?? "",
-  row: entry.headline.metric,
+  row: entry.slug,
   category: "sft, LoRA",
 }));
 
 export const entryCards: EntryCard[] = [...ftCards, ...optCards];
 
 export const overview = {
-  title: "Nine entries, one toolkit",
+  title: "Halo writeups",
   standfirst:
-    "White Circle's Halo competition asked teams to train and measure on Halo, a training toolkit. We entered seven optimization tracks and two post-training tracks. Each page below is the writeup for one entry, with the kit's numbers as the kit printed them.",
+    "White Circle's Halo competition asked teams to train and measure models on Halo, a training toolkit. We entered seven optimization tracks, which make a training workload run faster, and two post-training tracks, which teach a small model a new task. Each page below is the writeup for one entry, with the numbers as the kit printed them.",
   paragraphs: [
     "An optimization entry takes one of the competition's reference workloads, a row, and makes Halo run it faster. Both versions run in the same job on the same machine, and the kit's checks must still pass: the same batches and losses inside the base's band on GPU rows, the same output on the CPU rows.",
     "A post-training entry teaches a small open model a task whose answers a program can check, then reports its score before and after on items it never saw in training.",

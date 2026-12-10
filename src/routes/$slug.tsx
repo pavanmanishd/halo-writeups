@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 
 import { FtEntryPage } from "@/components/pages/ft-entry";
 import { OptEntryPage } from "@/components/pages/opt-entry";
@@ -43,7 +43,15 @@ export const Route = createFileRoute("/$slug")({
     </p>
   ),
   notFoundComponent: () => (
-    <p className="text-sm text-muted-foreground">No entry with that name.</p>
+    <div className="col article-head">
+      <h1>No writeup with that name</h1>
+      <p className="lede">
+        <Link to="/" className="underline decoration-edge underline-offset-4">
+          See all nine writeups
+        </Link>
+        .
+      </p>
+    </div>
   ),
 });
 
