@@ -72,11 +72,15 @@ export function OverviewPage() {
 
   return (
     <div className="col home">
-      <section className="intro enter" style={{ ["--i" as string]: 1 }}>
+      <header className="article-head enter" style={{ ["--i" as string]: 1 }}>
         <h1>{overview.title}</h1>
-        <p className="role">White Circle's Halo competition, December 2026</p>
-        <p>{overview.standfirst}</p>
-      </section>
+        <p className="meta">
+          <span>White Circle's Halo competition</span>
+          <span>December 2026</span>
+          <span>{entryCards.length} entries</span>
+        </p>
+        <p className="lede">{overview.standfirst}</p>
+      </header>
 
       <section id="optimization" className="enter" style={{ ["--i" as string]: 2 }}>
         <h2>Optimization</h2>
@@ -114,21 +118,6 @@ export function OverviewPage() {
           On a post-training entry, a score such as 65.7% or 0.778 is the trained model's result on
           held-out items a program checks. Each page gives the base model's score beside it.
         </p>
-      </section>
-
-      <section className="enter" style={{ ["--i" as string]: 6 }}>
-        <h2>Elsewhere</h2>
-        <div className="links">
-          <a className="inline" href="https://github.com/whitecircle/halo">
-            Halo on GitHub
-          </a>
-          <a className="inline" href="https://pavanmanishd.github.io/">
-            pavanmanishd.github.io
-          </a>
-          <a className="inline" href="https://github.com/pavanmanishd">
-            GitHub
-          </a>
-        </div>
       </section>
     </div>
   );

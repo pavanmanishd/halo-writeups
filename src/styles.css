@@ -13,7 +13,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Design system: the same as pavanmanishd.github.io.
+ * Design system.
  *
  * Yellow marks the thing to look at right now, blue marks structure, red marks a measured
  * failure, and everything else is grey. Charts read --chart-1 (this branch, yellow) and
@@ -323,11 +323,11 @@
   padding-top: 2.5rem;
 }
 
-.top .mark {
+.top .brand {
   color: var(--fg);
-  font: 500 14px var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
   text-decoration: none;
-  letter-spacing: -0.02em;
 }
 
 .top nav {
@@ -1044,10 +1044,9 @@
 /* ------------------------------------------------------------------ home --- */
 
 .home {
-  padding-block: 5.5rem 1rem;
+  padding-bottom: 1rem;
 }
 
-.home h1,
 .home h2 {
   margin: 0;
   color: var(--fg);
@@ -1059,35 +1058,17 @@
   margin-bottom: 1.1rem;
 }
 
-.home section + section {
+.home section + section,
+.home .article-head + section {
   margin-top: 4rem;
 }
 
-.home p {
+.home section p {
   margin: 0;
 }
 
-.home .role {
-  margin: 0.3rem 0 1.75rem;
-  color: var(--muted-text);
-}
-
-.home .intro p + p,
 .home .prose p + p {
   margin-top: 1rem;
-}
-
-.home a.inline {
-  color: var(--fg);
-  text-decoration: underline;
-  text-decoration-color: var(--edge);
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 3px;
-  transition: text-decoration-color 0.2s;
-}
-
-.home a.inline:hover {
-  text-decoration-color: var(--fg);
 }
 
 .list {
@@ -1160,17 +1141,7 @@
   transform: none;
 }
 
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-}
-
 @media (max-width: 35rem) {
-  .home {
-    padding-top: 4rem;
-  }
-
   .list a {
     flex-wrap: wrap;
     gap: 2px 12px;

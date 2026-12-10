@@ -1,26 +1,25 @@
 import * as React from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { pathname } = useLocation();
-  const home = pathname === "/";
-
   return (
     <div className="page">
       <a href="#main" className="skip">
         Skip to the writeup
       </a>
       <header className="top col">
-        <Link to="/" className="mark" aria-label="All writeups">
-          pm.
+        <Link to="/" className="brand">
+          Halo writeups
         </Link>
-        <nav aria-label="Site">
-          <Link to="/" aria-current={home ? undefined : "page"}>
-            Writeups
+        <nav aria-label="Writeups">
+          <Link to="/" hash="optimization" activeOptions={{ includeHash: true }}>
+            Optimization
           </Link>
-          <a href="https://pavanmanishd.github.io/">About</a>
+          <Link to="/" hash="post-training" activeOptions={{ includeHash: true }}>
+            Post-training
+          </Link>
           <ThemeToggle />
         </nav>
       </header>
@@ -28,10 +27,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main id="main">{children}</main>
 
       <footer className="foot col">
-        <span>Pavan Manish</span>
-        <span>
-          Halo writeups, measured with <a href="https://github.com/whitecircle/halo">Halo</a>
-        </span>
+        <span>Halo writeups</span>
+        <a href="https://github.com/whitecircle/halo">Halo on GitHub</a>
       </footer>
     </div>
   );
