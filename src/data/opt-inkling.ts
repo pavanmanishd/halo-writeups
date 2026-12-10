@@ -67,8 +67,8 @@ export const optInkling: OptEntry = {
   slug: "opt-inkling",
   track: "optimization",
   plainWords: [
-    "This entry trains a LoRA adapter on Inkling-2-Mini on one GPU. A few small pieces of the model's math, one activation and three kinds of normalization, ran as chains of separate GPU operations, each reading and writing memory in turn.",
-    "We rewrote each piece as a single kernel. The training step is 1.23 times faster over the row, at every point the card fits, with the same peak memory and the same step-1 loss as the base.",
+    "This entry trains a LoRA adapter on Inkling-2-Mini on one GPU. A few small pieces of the model's math, one activation and several normalizations, ran as chains of separate GPU operations, each reading and writing memory in turn.",
+    "We rewrote the activation and the norms as single fused kernels, one of them through PyTorch's own fused RMS norm. The training step is 1.23 times faster over the row, at every point the card fits, with the same peak memory and the same step-1 loss as the base.",
   ],
   title: "Inkling-2-Mini LoRA SFT step time",
   model: "thinkingmachines/Inkling-2-Mini",
@@ -139,7 +139,7 @@ export const optInkling: OptEntry = {
     "The L2-clip kernels read the same bounds the release's modules carry; where a module does not carry a readable softcap the patch raises rather than choosing one.",
   ],
   runNotes: [
-    "Tokens per second per GPU over the 9 points both sides fit: 2,397.6 to 2,938.5. Every point is outside noise and every check passed on every repeat.",
+    "Over the 9 points both sides fit, the geometric mean goes from 2,397.6 to 2,938.5 tokens per second per GPU; single points run from 1,054.0 to 3,672.3. Every point is outside noise and every check passed on every repeat.",
     "At 32,768 tokens neither side fits one row on the card, so that length is not measured.",
   ],
   reproduce: [

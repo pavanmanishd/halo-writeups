@@ -4,7 +4,7 @@ export const ftHf: FtEntry = {
   slug: "ft-hf",
   track: "post-training",
   plainWords: [
-    "When a game's rules change, its developers need a test that catches the change. We give Qwen3-4B a small puzzle level and two versions of its rules that differ in one mechanic, such as how ice or keys behave. The model has to write the shortest sequence of moves that wins under one version and not the other, or say that no such sequence exists.",
+    "When a game's rules change, its developers need a test that catches the change. We give Qwen3-4B a small puzzle level and two versions of its rules that differ in one mechanic, such as how ice or keys behave. The model has to write the shortest sequence of moves that wins under one version and not the other, or say that no such sequence exists. A sequence that wins under exactly one version is called a witness. The training is a LoRA: a small set of extra weights learned on top of the model while the original weights stay frozen.",
     "A program replays every answer under both rule sets, so the score is checked, not judged. The base model scored 0.000; after training it scores 0.778, on combinations of mechanics it never saw in training.",
   ],
   title: "Qwen3-4B writes regression tests for game patches",
@@ -22,7 +22,7 @@ export const ftHf: FtEntry = {
   },
   code: "competition/game/ on branch ft-game",
   headline: {
-    metric: "Score over three seeds of 200 fresh items",
+    metric: "Score over three seeds of 200 held-out items",
     before: "0.000",
     after: "0.778",
     beforeValue: 0,
@@ -49,7 +49,7 @@ export const ftHf: FtEntry = {
   comparison: {
     title: "Responders on the same items",
     caption:
-      "Score is the mean of witness accuracy and none accuracy over three seeds of 200 fresh items, greedy decoding. Always none and random search answer without reading the rules; the exact solver is the reference ceiling.",
+      "Score is the mean of witness accuracy and none accuracy over three seeds of 200 held-out items, greedy decoding. Always none and random search answer without reading the rules; the exact solver is the reference ceiling.",
     columns: ["Responder", "Witness", "none", "Score"],
     rows: [
       { cells: ["Qwen3-4B-Instruct-2507, base", "0.000", "0.000", "0.000"] },

@@ -199,6 +199,15 @@ export const optHf: OptEntry = {
         "Attention over several sequences packed end to end into one, with their boundaries passed as offsets so none attends across another.",
     },
     {
+      term: "Row and kit",
+      meaning:
+        "A row is one of the competition's reference workloads: a model, a training config and the points (sequence length and batch size) it is measured at. The kit is the competition's benchmark harness: it runs the base and this branch side by side on each point and applies the correctness checks.",
+    },
+    {
+      term: "SDPA",
+      meaning: "PyTorch's built-in scaled-dot-product attention, the attention path the base uses.",
+    },
+    {
       term: "Row gain",
       meaning:
         "The kit's score: the geometric mean, over the row's points, of this branch's throughput over the base's.",
@@ -237,7 +246,7 @@ export const optHf: OptEntry = {
       label: "Data processing",
       baseSeconds: null,
       oursSeconds: null,
-      note: "The dataset is prepared before the launch, so this phase does not run on this row.",
+      note: "Also prepared before the launch, as above.",
     },
     {
       label: "Training steps",
@@ -292,7 +301,7 @@ export const optHf: OptEntry = {
       what: "Checkpointing planned from the data",
       flag: "HALO_OFFLINE_GC_PLAN=0 keeps the config's policy",
       why: "The row's config checkpoints all 36 layers, so every backward reruns the forward. Qwen3-4B with AdamWBF16 needs about 45 GiB of static memory on a 141 GB GPU, so the activations of even the widest micro-batch fit without recomputation.",
-      how: "checkpoint_plan.py finds the longest micro-batch the dataset can form, runs one probe forward with every layer plain to measure activation bytes per token, and picks the sparsest policy whose predicted peak fits the free memory with a 1.25x margin. Trainer.train switches checkpointing on for every layer when it starts, so the plan lands at the first training step. Here the plan is no checkpointing at either point: a predicted 52.6 GiB peak at batch 1 and 97.9 GiB at batch 8 against a 118 GiB budget.",
+      how: "checkpoint_plan.py finds the longest micro-batch the dataset can form, runs one probe forward with every layer plain to measure activation bytes per token, and picks the sparsest policy whose predicted peak fits the free memory with a 1.25x margin. Trainer.train switches checkpointing on for every layer when it starts, so the plan lands at the first training step. Here the plan is no checkpointing at either point: a predicted 52.6 GiB peak at batch 1 and 97.9 GiB at batch 8 against a 118 GiB budget. The prediction is cautious by design: the measured peaks are 30.1 and 45.9 GiB.",
       numerics:
         "None: recomputation reruns the same forward, and the run draws no random number in it.",
       effect:
@@ -305,7 +314,8 @@ export const optHf: OptEntry = {
       how: "segment_markers.py builds a static varlen set for each captured length before the capture, cu_seq_lens [0, L] and max_length L as Python ints, and the row step passes it to every attention call, so FlashAttention never asks the host. A row that runs chunked log-probs keeps the eager step.",
       numerics:
         "A different attention kernel, so not bit-identical. A GPU test runs the flash and SDPA graphs side by side and finds equal step-1 loss and gradient norm and a mean loss within 5e-3; on the row the step-1 loss is 0.8730 against the base's 0.8722.",
-      effect: "Batch 1 went from 12.9 to 14.6 samples/s in single launches with checkpointing off.",
+      effect:
+        "In its own pair of single launches with checkpointing off, batch 1 went from 12.9 to 14.6 samples/s.",
     },
     {
       what: "No eval split when nothing evaluates",
@@ -376,14 +386,14 @@ export const optHf: OptEntry = {
     "The step at batch 1 and at batch 8, and the start-up, on the base (left) and on this branch (right). Numbered boxes are the changes below.",
   ladder: {
     caption:
-      "Speedup at each point after each stage, as full kit rows with 3 repeats per side on one H200. The first three ran against base e4048dd7 and the last two against f08583f6, the competition's base. Packing makes batch 8; the replayed step makes batch 1. The start-up stage leaves the step where it was, which shows in the whole-launch gain, not here. The last stage drops checkpointing at both points and puts FlashAttention 3 in the batch-1 graph.",
+      "Speedup at each point after each stage, as full kit rows with 3 repeats per side on one H200. The first three ran against base e4048dd7 and the last two against f08583f6, the competition's base. Packing makes batch 8; the replayed step makes batch 1. The start-up stage changes no step code. It is also the first row measured against f08583f6, so its small moves at each point come from the new base and run-to-run scatter; its own gain shows in the whole-launch numbers, not here. The last stage drops checkpointing at both points and puts FlashAttention 3 in the batch-1 graph.",
     pointLabels: points.map((p) => p.label),
     stages,
   },
   lossGap: {
     point: "seq 6k, batch 8",
     title:
-      "At batch 8 the loss gap stays inside the base's own run-to-run spread at 49 of 100 steps",
+      "At batch 8 the loss gap stays inside the base's own run-to-run spread at 54 of 100 steps",
     mode: "absolute",
     gap: [
       0.0002, -0.0003, 0.0003, -0.0001, -0.0001, -0.0, 0.0001, 0.0001, -0.0001, -0.0, 0.0001,

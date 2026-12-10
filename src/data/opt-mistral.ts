@@ -10,7 +10,7 @@ export const optMistral: OptEntry = {
   track: "optimization",
   plainWords: [
     "Before a model trains, its text has to be turned into tokens, the numbers the model reads. This row times that step on 16 CPUs over a fixed sample of web text, using Mistral Small 4's tokenizer.",
-    "The base tokenized one document at a time in Python and spent much of its time loading the tokenizer. We split the text into pieces that worker processes encode in parallel, reuse pieces that repeat, use a faster bulk encoder, and skip most of the load by passing in a table the tokenizer already carries. The tokens are identical, and the step runs 9.66 times faster.",
+    "The base tokenized one document at a time in Python and spent much of its time loading the tokenizer. We split the text into pieces that worker processes encode in parallel, reuse pieces that repeat, use a faster bulk encoder, and pass in a table the tokenizer already carries so it is not rebuilt. The tokens are identical, and the step runs 9.66 times faster.",
   ],
   title: "Mistral Small 4 raw-text tokenization",
   model: "mistralai/Mistral-Small-4-119B-2603",
@@ -18,7 +18,7 @@ export const optMistral: OptEntry = {
   category: "tokenization",
   hardware: "16 pinned CPUs",
   summary:
-    "Span workers, a chunk dictionary and gigatoken's bulk encoder do the tokenizing, and the bake hands transformers the added-token table its tokenizer already carries, which removes most of this model's tokenizer load.",
+    "Span workers, a chunk dictionary and gigatoken's bulk encoder do the tokenizing, and the bake hands transformers the added-token table its tokenizer already carries, so transformers does not rebuild that table when the tokenizer loads.",
   unit: "text-tokens/s",
   pointNoun: "sample",
   branch: "opt-mistral-stack",
@@ -52,7 +52,7 @@ export const optMistral: OptEntry = {
     },
     {
       what: "Added-token table passed through",
-      how: "The bake hands transformers the added-token table the tokenizer already carries, which removes most of Mistral Small 4's tokenizer load.",
+      how: "The bake hands transformers the added-token table the tokenizer already carries, so transformers does not rebuild that table when the tokenizer loads. Start-up as a whole stays at about 19.4 s on both sides; the gain is in the work window.",
     },
   ],
   differences: [
@@ -61,7 +61,7 @@ export const optMistral: OptEntry = {
   ],
   runNotes: [
     "Text-tokens per second over the whole pinned sample: 4,419,151.9 to 42,699,120.3.",
-    "Per launch, the head spends 2.45 s in the work window against 23.68 s, and 21.8 s from launch to exit against 43.1 s.",
+    "Per launch, this branch spends 2.45 s in the work window against 23.68 s, and 21.8 s from launch to exit against 43.1 s.",
   ],
   reproduce: [
     {
@@ -82,7 +82,7 @@ export const optMistral: OptEntry = {
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra: span batches are encoded through its bulk encoder.",
   ],
   limits: [
-    "Measured on 16 pinned CPUs with a cold launch per repeat. The speedup is the bake's, so a GPU step does not change.",
+    "Measured on 16 pinned CPUs with a cold launch per repeat. The speedup is the bake's: the GPU training step that later reads this dataset does not change.",
     "The duplicate-consolidated-weights skip saves download and disk on a Mistral fetch and does not move this row.",
     "gigatoken is an optional extra: without it the chunk-dictionary path still runs, slower.",
   ],

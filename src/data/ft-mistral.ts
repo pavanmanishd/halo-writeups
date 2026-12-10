@@ -4,7 +4,7 @@ export const ftMistral: FtEntry = {
   slug: "ft-mistral",
   track: "post-training",
   plainWords: [
-    "Python ships programs as bytecode, a low-level form the interpreter runs and people struggle to read. We taught Ministral-3-8B to turn a function's bytecode back into the Python source that produced it.",
+    "Python ships programs as bytecode, a low-level form the interpreter runs and people struggle to read. We taught Ministral-3-8B to turn a function's bytecode back into the Python source that produced it. The training is a LoRA: a small set of extra weights learned on top of the model while the original weights stay frozen.",
     "On packages it never saw in training, the base model got 9.1% of functions exactly right on its first try; after training it gets 65.7%. A program checks every answer by compiling it and comparing its bytecode with the original, so no person grades the score.",
   ],
   title: "Ministral-3-8B learns to decompile Python bytecode",
@@ -45,7 +45,7 @@ export const ftMistral: FtEntry = {
   comparison: {
     title: "Every model on the same items",
     caption:
-      "Exact on the first attempt. The length columns are the held-out split. On fresh, the adapter scores 87.9% / 69.7% / 22.7% by bucket. The four hosted models ran through OpenRouter on the same items and the same verifier; a gold run there scores 100% on held-out and 98.9% on fresh, so a hosted model's fresh number can be one item low.",
+      "Exact on the first attempt, over 99 held-out functions (33 from each length bucket) and 88 fresh ones. The length columns are the held-out split. On fresh, the adapter scores 87.9% / 69.7% / 22.7% by bucket. The four hosted models ran through OpenRouter on the same items and the same verifier; a gold run there scores 100% on held-out and 98.9% on fresh, so a hosted model's fresh number can be one item low.",
     columns: ["Model", "Held-out", "Fresh", "Short", "Medium", "Long"],
     rows: [
       { cells: ["Ministral-3-8B, base", "9.1%", "5.7%", "24.2%", "3.0%", "0.0%"] },
@@ -80,7 +80,11 @@ export const ftMistral: FtEntry = {
       label: "Replay rows",
       value: "3,718 rows drawn from 3,848 Stack Exchange questions with accepted answers",
     },
-    { label: "Sources", value: "1,500 PyPI projects, each pinned by version and sdist sha256" },
+    {
+      label: "Sources",
+      value:
+        "1,500 PyPI projects, each pinned by version and the sha256 of its sdist, the source archive a package publishes",
+    },
     { label: "Licences", value: "725 MIT, 464 Apache-2.0, 276 BSD-3-Clause, 35 BSD-2-Clause" },
   ],
   example: {
@@ -107,7 +111,7 @@ vars: self, factor
   results: [
     "Held-out and fresh scores are close, 65.7% and 64.8%, so the gain is not memorised package code.",
     "The adapter is ahead of every model tested except GPT-6.2 Sol, including a 35B mixture-of-experts. The gap to the frontier model sits almost entirely in long functions.",
-    "When the adapter misses, the reply is usually valid Python with the wrong bytecode: on held-out, 28 misses compile but differ and 6 do not parse.",
+    "When the adapter misses, the reply is usually valid Python with the wrong bytecode: of the 34 held-out misses, 28 compile but differ and 6 do not parse.",
   ],
   extraSections: [
     {
@@ -177,7 +181,7 @@ python competition/decompile/eval.py \\
   ],
   limits: [
     "Python 3.12 only. 3.13 renamed and reshuffled opcodes; a new version needs a new corpus.",
-    "Long functions stay hard: one in three held-out functions over 400 lines, against 73% for GPT-6.2 Sol.",
+    "Long functions stay hard: the adapter gets one in three held-out functions over 400 lines exactly right, against 72.7% for GPT-6.2 Sol.",
     "The target is ast.unparse output, so comments, blank lines and the original formatting are not recovered.",
     "Greedy decoding makes the three eval seeds identical; the variance across seeds is zero by construction.",
   ],

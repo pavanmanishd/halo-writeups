@@ -80,6 +80,7 @@ const points: OptPoint[] = [
     ours: 4339.7,
     peakBase: 111.8,
     peakOurs: 108.5,
+    planLayers: 13,
     checks,
   },
   {
@@ -345,6 +346,11 @@ export const optMeta: OptEntry = {
         "Dropping a layer's activations after the forward pass and recomputing them in the backward: less memory, more compute.",
     },
     {
+      term: "Row and kit",
+      meaning:
+        "A row is one of the competition's reference workloads: a model, a training config and the points (sequence length and batch size) it is measured at. The kit is the competition's benchmark harness: it runs the base and this branch side by side on each point and applies the correctness checks.",
+    },
+    {
       term: "Row gain",
       meaning:
         "The kit's score: the geometric mean, over the row's points, of this branch's throughput over the base's.",
@@ -415,7 +421,7 @@ export const optMeta: OptEntry = {
       label: "Data processing",
       baseSeconds: null,
       oursSeconds: null,
-      note: "The dataset is prepared before the launch, so this phase does not run on this row.",
+      note: "Also prepared before the launch, as above.",
     },
     {
       label: "Training steps",
@@ -435,7 +441,7 @@ export const optMeta: OptEntry = {
       numerics:
         "The frozen GEMMs round through e4m3, so the loss moves a little. Every kit loss check passes; the table under Correctness gives the gaps per point.",
       effect:
-        "On top of the plan, the full row went from 1.299 to 1.592 with two copies (Dec 7). With one copy, at 8k × 1 and 4k × 5: 1.441 and 1.454 over the base, with peaks 84.7 → 62.8 GiB and 125.3 → 103.4 GiB.",
+        "On top of the plan, the full row went from 1.299 to 1.592 with two copies (Dec 7). With one copy, at 8k × 1 and 4k × 5: 1.441 and 1.454 over the base, with peaks 84.7 → 62.8 GiB and 125.3 → 103.4 GiB in those launches (103.3 GiB in the final row).",
     },
     {
       what: "Loss on the supervised positions only",

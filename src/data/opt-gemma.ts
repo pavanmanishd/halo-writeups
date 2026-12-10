@@ -61,7 +61,7 @@ export const optGemma: OptEntry = {
   ],
   runNotes: [
     "Rows per second over the whole pinned sample: 2,011.7 to 12,453.3.",
-    "Per launch, the head spends 8.03 s on the sample against 49.71 s, and 28.8 s from launch to exit against 71.7 s.",
+    "Per launch, this branch spends 8.03 s on the sample against 49.71 s, and 28.8 s from launch to exit against 71.7 s.",
   ],
   reproduce: [
     {
@@ -83,7 +83,7 @@ export const optGemma: OptEntry = {
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra: span batches are encoded through its bulk encoder.",
   ],
   limits: [
-    "Measured on 16 pinned CPUs with a cold launch per repeat. The speedup is the bake's, so a GPU step does not change.",
+    "Measured on 16 pinned CPUs with a cold launch per repeat. The speedup is the bake's: the GPU training step that later reads this dataset does not change.",
     "gigatoken is an optional extra: without it the chunk-dictionary path still runs, slower.",
     "Absolute rates depend on the CPU. The same preparation code is entered on the CPU rows of several tracks, and each is measured on its own row.",
   ],
