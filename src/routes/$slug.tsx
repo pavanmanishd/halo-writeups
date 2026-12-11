@@ -4,7 +4,8 @@ import { FtEntryPage } from "@/components/pages/ft-entry";
 import { OptEntryPage } from "@/components/pages/opt-entry";
 import { ftEntries, optEntries } from "@/data/entries";
 
-function findEntry(slug: string) {
+function findEntry(path: string) {
+  const slug = path.replace(/\.html$/, "");
   const opt = optEntries.find((e) => e.slug === slug);
   if (opt) return { kind: "opt" as const, opt };
   const ft = ftEntries.find((e) => e.slug === slug);
