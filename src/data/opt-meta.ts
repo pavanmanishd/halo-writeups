@@ -589,6 +589,7 @@ export const optMeta: OptEntry = {
       name: "Hugging Face Jobs",
       use: "Two-point A/B runs of each change on one H200, the in-image import-time profiles and CPU tests, and the earlier full rows.",
     },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   buildsOn: [
     "Liger Kernel's fused linear cross-entropy, which Halo already ships, for the supervised-position loss.",

@@ -31,6 +31,7 @@ export const ftHf: FtEntry = {
   secondary: [
     { label: "Witness accuracy", base: "0.000", ours: "0.600" },
     { label: "Correct none answers", base: "0.000", ours: "0.957" },
+    { label: "General check, 40 prompts", base: "0.975", ours: "0.950" },
   ],
   buckets: {
     title: "Witness accuracy by changed mechanic",
@@ -58,6 +59,22 @@ export const ftHf: FtEntry = {
       { cells: ["Random search, 128 trials on the simulator", "0.200", "1.000", "0.600"] },
       { cells: ["Exact solver, with the formal rules", "1.000", "1.000", "1.000"] },
     ],
+  },
+  generalCheck: {
+    title: "General capability",
+    caption:
+      'A 40-prompt deterministic check (8 prompts per area) run greedily on the base model and on the adapter on one RTX PRO 6000. Four of five areas are identical (39/40 vs 38/40); the only difference is one shell-command prompt where the base answered `ls *.py` and the adapter answered `find . -type f -name "*.py" | sort`, which missed the strict `ls` regex. On the exact 30-prompt check from our ft-mistral entry, both base and adapter score 0.633 (19/30).',
+    before: 0.975,
+    after: 0.95,
+    items: ["Code", "Instruction following", "Knowledge", "Math", "Tool use"],
+    areas: [
+      { label: "Code", prompts: 8, before: 1.0, after: 1.0 },
+      { label: "Instruction following", prompts: 8, before: 1.0, after: 1.0 },
+      { label: "Knowledge", prompts: 8, before: 1.0, after: 1.0 },
+      { label: "Math", prompts: 8, before: 7 / 8, after: 7 / 8 },
+      { label: "Tool use", prompts: 8, before: 1.0, after: 7 / 8 },
+    ],
+    note: "Measured with competition/game/game/general_check.py and competition/game/data/general_check.jsonl, also available via `eval.py --general-check`.",
   },
   data: [
     {
@@ -198,9 +215,8 @@ Write exactly one final line and nothing else: \`A: U D L\`, \`B: U D L\`, or \`
       ],
     },
     {
-      title: "General capability and what was not run",
+      title: "What was not run",
       paragraphs: [
-        "No general-capability check was run for this entry. The training set is the generated items and their certified labels, so there was no second task to measure against.",
         "An offline GRPO stage is written but was not run. Its data file is built, 2,000 prompts with 4 answers each, rewarded 1.0 for a correct answer, max(0.5, 0.95 - 0.1 x excess moves) for a valid but longer witness, and 0 otherwise. The answers come from the solver and from mutations of its answers, not from the model, which limits what that stage could teach.",
       ],
     },
@@ -209,8 +225,8 @@ Write exactly one final line and nothing else: \`A: U D L\`, \`B: U D L\`, or \`
     {
       label: "Evaluate",
       code: `python competition/game/eval.py --model Qwen/Qwen3-4B-Instruct-2507 \\
-  --adapter pavanmanishd/Qwen3-4B-game-regression-tester-lora --seeds 3`,
-      note: "Greedy decoding, up to 96 new tokens, batch 8. The eval generates its items from seeds 7000 to 7002; the same items are eval_0..2.jsonl in the dataset.",
+  --adapter pavanmanishd/Qwen3-4B-game-regression-tester-lora --seeds 3 --general-check`,
+      note: "Greedy decoding, up to 96 new tokens on game items (200 on the 40-prompt general check), batch 8. The eval generates its items from seeds 7000 to 7002; the same items are eval_0..2.jsonl in the dataset.",
     },
     {
       label: "Generate the training items",
@@ -233,7 +249,11 @@ python competition/game/dataset.py sft --items competition/game/data/train_items
       name: "Modal",
       use: "Generation and label checks on CPU, the base-model evals, the pilot, the SFT run and the three-seed base and tuned evals on one H100. The final job, base eval, training and tuned eval together, ran 45 minutes and is booked at about $2.50; the pilot about $1.20.",
     },
-    { name: "Hugging Face", use: "The published adapter and dataset." },
+    {
+      name: "Hugging Face Jobs",
+      use: "The general-capability retention check on one RTX PRO 6000 (79 seconds, about $0.08), plus hosting the published adapter and dataset on the Hub.",
+    },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   thirdParty: [
     "Base model: Qwen/Qwen3-4B-Instruct-2507 at revision cdbee75f.",

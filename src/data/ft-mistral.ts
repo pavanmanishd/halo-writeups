@@ -306,6 +306,7 @@ python competition/decompile/eval.py \\
     },
     { name: "OpenRouter", use: "The four hosted baselines on the eval items. $2.98." },
     { name: "White Circle", use: "Three policies, and 2,712 GRPO answers scored. $0 billed." },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   thirdParty: [
     "Base model: mistralai/Ministral-3-8B-Instruct-2512-BF16.",

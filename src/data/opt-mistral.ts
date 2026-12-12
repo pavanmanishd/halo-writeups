@@ -171,6 +171,7 @@ export const optMistral: OptEntry = {
       name: "Hugging Face Jobs",
       use: "The old-kit rows on cpu-xl nodes with 16 CPUs pinned.",
     },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   buildsOn: [
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra: span batches are encoded through its bulk encoder, behind a per-batch check against Hugging Face's tokenizer.",

@@ -185,6 +185,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               Optimization, {(categoryLabel[entry.category] ?? entry.category).toLowerCase()}
             </span>
             <span>{entry.hardware}</span>
+            <span>Team lead: @pavanmanishd</span>
             <span>{readingMinutes(entry)} min read</span>
           </p>
           <p className="lede">{entry.summary}</p>

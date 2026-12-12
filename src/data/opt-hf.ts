@@ -474,6 +474,7 @@ export const optHf: OptEntry = {
       name: "Hugging Face Jobs",
       use: "Two-point A/B runs of the start-up changes on one H200, the import-time profiles and CPU tests, the earlier full rows, and the kit rows on the cpu-xl flavor for the tokenization and data-processing work.",
     },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   buildsOn: [
     "FlashAttention 3 through the flash backend Halo already loads: one varlen call per packed micro-batch.",

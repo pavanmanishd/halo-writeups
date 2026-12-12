@@ -183,6 +183,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
           <p className="meta">
             <span>Post-training, LoRA fine-tune</span>
             <span>{entry.baseModel}</span>
+            <span>Team lead: @pavanmanishd</span>
           </p>
           <p className="lede">{entry.summary}</p>
           <Headline entry={entry} />
@@ -246,7 +247,9 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
                   <tbody>
                     <tr>
                       <td className="whitespace-nowrap font-medium text-foreground">
-                        30-prompt general check
+                        {entry.generalCheck.areas?.reduce((sum, area) => sum + area.prompts, 0) ??
+                          30}
+                        -prompt general check
                       </td>
                       <td>{entry.generalCheck.items.join(", ")}</td>
                       <td className="num whitespace-nowrap text-right">

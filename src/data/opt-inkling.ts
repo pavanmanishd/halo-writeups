@@ -360,6 +360,7 @@ export const optInkling: OptEntry = {
       name: "Hugging Face Jobs",
       use: "Kit rows on the cpu-xl flavor, 16 vCPU, for the shared tokenization work.",
     },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   buildsOn: [
     "PyTorch's fused RMSNorm, torch.nn.functional.rms_norm, which replaces Inkling 2's eager unweighted norm.",

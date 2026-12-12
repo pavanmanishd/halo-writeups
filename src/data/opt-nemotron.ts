@@ -149,6 +149,7 @@ export const optNemotron: OptEntry = {
       name: "Hugging Face Jobs",
       use: "Most intermediate rows and the final measurement, on a cpu-xl node with 16 CPUs pinned.",
     },
+    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
   ],
   buildsOn: [
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra: span batches are encoded through its bulk encoder, behind a per-batch check against Hugging Face's tokenizer.",

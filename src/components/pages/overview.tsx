@@ -76,6 +76,7 @@ export function OverviewPage() {
         <h1>{overview.title}</h1>
         <p className="meta">
           <span>White Circle's Halo competition</span>
+          <span>Team lead: @pavanmanishd</span>
           <span>December 2026</span>
           <span>{entryCards.length} entries</span>
         </p>

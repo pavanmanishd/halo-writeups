@@ -27,7 +27,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main id="main">{children}</main>
 
       <footer className="foot col">
-        <span>Halo writeups</span>
+        <span>Halo writeups · Team lead: @pavanmanishd</span>
         <a href="https://github.com/whitecircle/halo">Halo on GitHub</a>
       </footer>
     </div>
