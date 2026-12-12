@@ -9,13 +9,13 @@ const Slider = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}
-    className={cn("relative flex w-full touch-none select-none items-center", className)}
+    className={cn("relative flex w-full touch-none select-none items-center py-1.5", className)}
     {...props}
   >
-    <SliderPrimitive.Track className="relative h-2 w-full grow overflow-hidden rounded-full bg-[var(--track-grid)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.25)]">
-      <SliderPrimitive.Range className="absolute h-full rounded-full bg-gradient-to-r from-[color-mix(in_srgb,var(--yellow)_45%,transparent)] to-[var(--yellow)] shadow-[0_0_12px_color-mix(in_srgb,var(--yellow)_60%,transparent)]" />
+    <SliderPrimitive.Track className="relative h-[2px] w-full grow overflow-hidden rounded-full bg-[var(--edge)]">
+      <SliderPrimitive.Range className="absolute h-full bg-[var(--yellow)]" />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className="block h-[18px] w-[18px] cursor-grab rounded-full border-2 border-[var(--yellow)] bg-[var(--card)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--yellow)_18%,transparent),0_2px_6px_rgb(0_0_0/0.35)] transition-[box-shadow,transform] hover:scale-110 focus-visible:outline-hidden focus-visible:shadow-[0_0_0_6px_color-mix(in_srgb,var(--yellow)_30%,transparent)] active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50" />
+    <SliderPrimitive.Thumb className="block h-3.5 w-3.5 cursor-grab rounded-full border-0 bg-[var(--yellow)] transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fg)] active:cursor-grabbing disabled:pointer-events-none disabled:opacity-50" />
   </SliderPrimitive.Root>
 ));
 Slider.displayName = SliderPrimitive.Root.displayName;

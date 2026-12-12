@@ -1,12 +1,13 @@
 import * as React from "react";
 
-/** Toggle between light and dark themes, using View Transitions when supported. */
+/** Toggle between light and dark themes with the circular View Transition reveal from pavanmanishd.github.io. */
 export function toggleTheme(anchor?: HTMLElement | null) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const next = root.classList.contains("dark") ? "light" : "dark";
   const apply = () => {
     root.classList.toggle("dark", next === "dark");
+    root.dataset["theme"] = next;
     try {
       localStorage.setItem("theme", next);
     } catch {

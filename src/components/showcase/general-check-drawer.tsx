@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Filter, Sparkles, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, XCircle } from "lucide-react";
 
 import { ftHfGeneralCheckDiff, ftHfGeneralCheckSummary } from "@/data/ft-hf-samples";
 import {
@@ -198,49 +198,43 @@ export function GeneralCheckDrawer({ slug }: { slug: string }) {
   return (
     <div className="my-5 overflow-hidden rounded-[10px] border border-border bg-surface">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border bg-card px-4 py-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border bg-background px-4 py-3">
         <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-            <Filter className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
-            <span>{title}</span>
-          </div>
+          <div className="text-sm font-medium text-ink">{title}</div>
           <div className="num font-mono text-[11.5px] text-ink-2">{subtitle}</div>
         </div>
         <button
           type="button"
           onClick={toggleAllVisible}
-          className="rounded-md border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-ink-2 transition-colors hover:border-edge hover:bg-hover hover:text-ink"
+          className="cursor-pointer rounded-md border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-ink-2 transition-colors hover:border-edge hover:bg-hover hover:text-ink"
         >
           {allVisibleExpanded ? "Collapse all" : `Expand all (${visibleRows.length})`}
         </button>
       </div>
 
-      {/* Filter Pills */}
+      {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5">
         <button
           type="button"
           onClick={() => handleFilterChange("diff")}
           className={cn(
-            "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors",
+            "cursor-pointer rounded-[6px] border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
             filter === "diff"
-              ? "border-yellow bg-yellow-dim text-yellow"
-              : "border-border bg-card text-ink-2 hover:border-edge hover:text-ink",
+              ? "border-yellow/55 bg-yellow-dim text-yellow"
+              : "border-border bg-background text-ink-2 hover:border-edge hover:text-ink",
           )}
         >
-          <Sparkles className="h-3 w-3" aria-hidden="true" />
-          <span>
-            {diffLabel} ({diffRows.length})
-          </span>
+          {diffLabel} ({diffRows.length})
         </button>
 
         <button
           type="button"
           onClick={() => handleFilterChange("all")}
           className={cn(
-            "rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
+            "cursor-pointer rounded-[6px] border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
             filter === "all"
               ? "border-foreground bg-foreground text-background"
-              : "border-border bg-card text-ink-2 hover:border-edge hover:text-ink",
+              : "border-border bg-background text-ink-2 hover:border-edge hover:text-ink",
           )}
         >
           All ({rows.length})
@@ -254,10 +248,10 @@ export function GeneralCheckDrawer({ slug }: { slug: string }) {
             type="button"
             onClick={() => handleFilterChange(area)}
             className={cn(
-              "rounded-full border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
+              "cursor-pointer rounded-[6px] border px-2.5 py-1 font-mono text-[11px] font-medium transition-colors",
               filter === area
-                ? "border-blue/60 bg-blue-dim text-blue font-semibold"
-                : "border-border bg-card text-ink-2 hover:border-edge hover:text-ink",
+                ? "border-edge bg-hover font-semibold text-ink"
+                : "border-border bg-background text-ink-2 hover:border-edge hover:text-ink",
             )}
           >
             {AREA_LABELS[area]} ({areaCounts[area]})

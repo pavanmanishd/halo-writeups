@@ -150,7 +150,11 @@ function ModelsExplorerPanel() {
     <div className="space-y-4">
       {/* Split & Length-Bucket Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="seg" role="group" aria-label="Evaluation split">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-background p-1"
+          role="group"
+          aria-label="Evaluation split"
+        >
           {(
             [
               { id: "eval", label: "Held-out PyPI (99 fns)" },
@@ -162,10 +166,10 @@ function ModelsExplorerPanel() {
               type="button"
               onClick={() => setSplit(opt.id)}
               className={cn(
-                "rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors",
+                "cursor-pointer rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors",
                 split === opt.id
-                  ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
-                  : "text-ink-2 hover:bg-hover hover:text-ink",
+                  ? "border-edge bg-hover text-ink"
+                  : "border-transparent text-ink-2 hover:bg-hover/60 hover:text-ink",
               )}
             >
               {opt.label}
@@ -173,17 +177,21 @@ function ModelsExplorerPanel() {
           ))}
         </div>
 
-        <div className="seg" role="group" aria-label="Instruction length bucket filter">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-background p-1"
+          role="group"
+          aria-label="Instruction length bucket filter"
+        >
           {BUCKET_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => setBucket(opt.id)}
               className={cn(
-                "rounded-[5px] px-2 py-1 font-mono text-[11px] font-medium transition-colors",
+                "cursor-pointer rounded-[5px] border px-2 py-1 font-mono text-[11px] font-medium transition-colors",
                 bucket === opt.id
-                  ? "bg-yellow-dim text-yellow"
-                  : "text-ink-2 hover:bg-hover hover:text-ink",
+                  ? "border-edge bg-hover text-ink"
+                  : "border-transparent text-ink-2 hover:bg-hover/60 hover:text-ink",
               )}
             >
               {opt.label}
@@ -193,10 +201,10 @@ function ModelsExplorerPanel() {
       </div>
 
       {/* 6-Model Horizontal Bar Comparison */}
-      <div className="panel p-3 sm:p-4">
+      <div className="rounded-[8px] border border-border bg-background p-3.5 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold text-ink">
+            <p className="text-xs font-medium text-ink">
               First-attempt compiler-verified exact@1 —{" "}
               {split === "eval" ? "Held-out PyPI (99 fns)" : "Fresh post-2026-09-01 (88 fns)"}
               {bucket === "all" ? "" : ` · ${bucket} instructions`}
@@ -209,7 +217,7 @@ function ModelsExplorerPanel() {
           <span className="font-mono text-[11px] text-ink-2">exact@1 (%)</span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {rankedModels.map(({ model, metrics }) => {
             const isSelected = model.id === selectedModel.id;
             const barWidth = Math.max(metrics.exactPct, metrics.exactPct > 0 ? 1.5 : 0);
@@ -225,14 +233,14 @@ function ModelsExplorerPanel() {
                 type="button"
                 onClick={() => setSelectedModelId(model.id)}
                 className={cn(
-                  "grid w-full grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)_5.75rem] items-center gap-2.5 rounded-[8px] border px-2.5 py-2 text-left transition-all sm:grid-cols-[14rem_minmax(0,1fr)_7.25rem] sm:gap-3",
+                  "grid w-full cursor-pointer grid-cols-[minmax(0,11.5rem)_minmax(0,1fr)_5.5rem] items-center gap-2.5 rounded-[7px] border px-2.5 py-2 text-left transition-colors sm:grid-cols-[14rem_minmax(0,1fr)_7rem] sm:gap-3",
                   isSelected
                     ? model.isOurs
-                      ? "border-yellow bg-yellow-dim/70 shadow-xs"
-                      : "border-edge bg-hover/90 shadow-xs"
+                      ? "border-yellow/55 bg-yellow-dim/55"
+                      : "border-edge bg-hover"
                     : model.isOurs
-                      ? "border-yellow/35 bg-yellow-dim/35 hover:border-yellow/60"
-                      : "border-transparent bg-surface/70 hover:border-border hover:bg-hover/70",
+                      ? "border-border bg-yellow-dim/25 hover:border-yellow/45"
+                      : "border-transparent bg-surface/65 hover:border-border hover:bg-hover/70",
                 )}
                 aria-pressed={isSelected}
               >
@@ -249,7 +257,7 @@ function ModelsExplorerPanel() {
                       {model.name}
                     </span>
                     {model.isOurs ? (
-                      <span className="shrink-0 rounded bg-yellow px-1 py-px font-mono text-[9.5px] font-bold text-[var(--on-ours)]">
+                      <span className="shrink-0 rounded bg-yellow-dim px-1 py-px font-mono text-[9.5px] font-semibold text-yellow">
                         OURS
                       </span>
                     ) : null}
@@ -259,19 +267,14 @@ function ModelsExplorerPanel() {
                   </span>
                 </div>
 
-                {/* Horizontal Bar */}
-                <div className="relative h-5 w-full overflow-hidden rounded-[5px] bg-[repeating-linear-gradient(90deg,transparent_0_calc(10%-1px),var(--track-grid)_calc(10%-1px)_10%)] bg-raised shadow-[inset_0_1px_2px_rgb(0_0_0/0.2)]">
+                {/* Flat Horizontal Bar */}
+                <div className="relative h-4 w-full overflow-hidden rounded-[4px] bg-raised">
                   <div
-                    className="h-full rounded-[5px] transition-all duration-300"
+                    className="h-full rounded-[4px] transition-all duration-300"
                     style={{
                       width: `${barWidth}%`,
-                      background: model.isOurs
-                        ? "linear-gradient(90deg, color-mix(in srgb, var(--yellow) 55%, transparent), var(--yellow))"
-                        : barColor,
+                      background: barColor,
                       opacity: model.isOurs ? 1 : model.isBase ? 0.9 : 0.72,
-                      boxShadow: model.isOurs
-                        ? "0 0 14px color-mix(in srgb, var(--yellow) 60%, transparent)"
-                        : undefined,
                     }}
                   />
                 </div>
@@ -297,12 +300,12 @@ function ModelsExplorerPanel() {
       </div>
 
       {/* Selected Model 8-Failure-Kind Breakdown */}
-      <div className="panel p-3 sm:p-4">
+      <div className="rounded-[8px] border border-border bg-background p-3.5 sm:p-4">
         <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-border pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-ink">{selectedModel.name}</span>
-              <span className="rounded-full bg-raised px-2 py-0.5 font-mono text-[10.5px] text-ink-2">
+              <span className="text-sm font-medium text-ink">{selectedModel.name}</span>
+              <span className="rounded bg-raised px-2 py-0.5 font-mono text-[10.5px] text-ink-2">
                 {selectedModel.provider}
               </span>
             </div>
@@ -319,7 +322,7 @@ function ModelsExplorerPanel() {
             {selectedSplit.perSeed.map((s) => (
               <span
                 key={s.seed}
-                className="num rounded-md border border-border bg-surface px-2 py-1 font-mono text-[10.5px] text-ink-2"
+                className="num rounded-[6px] border border-border bg-surface px-2 py-1 font-mono text-[10.5px] text-ink-2"
               >
                 {selectedSplit.seeds > 1 ? `Seed ${s.seed}: ` : "Run: "}
                 <strong className="text-ink">
@@ -334,7 +337,7 @@ function ModelsExplorerPanel() {
         {/* 8 Failure Kinds Grid */}
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-2">
+            <span className="font-mono text-[11px] font-medium text-ink-2">
               8 CPython verifier failure kinds ({selectedSplit.totalFailed} total misses on{" "}
               {split === "eval" ? "held-out" : "fresh"})
             </span>
@@ -362,7 +365,7 @@ function ModelsExplorerPanel() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="font-mono text-xs font-semibold text-ink">{fk.label}</span>
+                      <span className="font-mono text-xs font-medium text-ink">{fk.label}</span>
                       <span className="ml-1.5 font-mono text-[10px] text-ink-2">{fk.id}</span>
                     </div>
                     {isZero ? (
@@ -462,7 +465,6 @@ function VerifierInspectorPanel() {
     (f) => f.id === variantId,
   );
 
-  // Reverse lookup: instruction index -> Python source line number for verified variants
   const instrToLine = React.useMemo(() => {
     const map = new Map<number, number>();
     if (!verifiedVariant) return map;
@@ -484,7 +486,6 @@ function VerifierInspectorPanel() {
     setSelectedCheckId(maybeFault ? maybeFault.failedCheck : null);
   };
 
-  // Resolve active highlight state for verified source cross-highlighting
   const activeFocusInstr = hoveredInstr ?? (hoveredLine === null ? pinnedInstr : null);
   const activeLineNumber =
     hoveredLine ??
@@ -510,10 +511,10 @@ function VerifierInspectorPanel() {
 
   return (
     <div className="space-y-4">
-      {/* Variant Selector — Verified Sources vs Clearly Badged Synthetic Fault Demos */}
-      <div className="panel space-y-2 p-3">
+      {/* Variant Selector — Verified Sources vs Synthetic Fault Demos */}
+      <div className="space-y-2.5 rounded-[8px] border border-border bg-background p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-green">
+          <span className="font-mono text-[11px] font-medium text-ink-2">
             Verified passing sources
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -525,9 +526,9 @@ function VerifierInspectorPanel() {
                   type="button"
                   onClick={() => selectVariant(variant.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors",
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "border-green/60 bg-green-dim text-ink"
+                      ? "border-edge bg-hover text-ink"
                       : "border-border bg-surface text-ink-2 hover:border-edge hover:text-ink",
                   )}
                 >
@@ -539,10 +540,10 @@ function VerifierInspectorPanel() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-          <span className="inline-flex items-center gap-1 rounded bg-red-dim px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-red">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2.5">
+          <span className="inline-flex items-center gap-1 rounded bg-red-dim px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-red">
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-            Synthetic Fault Demo (Not Model Output)
+            Synthetic fault demo (not model output)
           </span>
           <div className="flex flex-wrap gap-1.5">
             {ftMistralWorkedExample.faultExamples.map((fault) => {
@@ -553,9 +554,9 @@ function VerifierInspectorPanel() {
                   type="button"
                   onClick={() => selectVariant(fault.id)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors",
+                    "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "border-red/60 bg-red-dim text-red"
+                      ? "border-red/55 bg-red-dim text-red"
                       : "border-border bg-surface text-ink-2 hover:border-edge hover:text-ink",
                   )}
                 >
@@ -572,35 +573,36 @@ function VerifierInspectorPanel() {
 
       {/* Verdict & Diagnostic Banner */}
       {verifiedVariant ? (
-        <div className="flex flex-wrap items-start gap-2.5 rounded-[8px] border border-green/35 bg-green-dim px-3 py-2.5 text-xs text-green">
+        <div className="flex flex-wrap items-start gap-2.5 rounded-[8px] border border-border border-l-2 border-l-green bg-background px-3 py-2.5 text-xs">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-green" />
           <div className="space-y-0.5">
-            <p className="font-semibold">
-              PASS — {verifiedVariant.label} ({ftMistralWorkedExample.pythonVersion})
+            <p className="font-medium text-ink">
+              <span className="font-mono font-semibold text-green">PASS</span> —{" "}
+              {verifiedVariant.label} ({ftMistralWorkedExample.pythonVersion})
             </p>
-            <p className="opacity-90">{verifiedVariant.note}</p>
+            <p className="text-ink-2">{verifiedVariant.note}</p>
           </div>
         </div>
       ) : faultVariant ? (
-        <div className="space-y-1.5 rounded-[8px] border border-red/40 bg-red-dim px-3 py-2.5 text-xs">
+        <div className="space-y-1.5 rounded-[8px] border border-red/40 border-l-2 border-l-red bg-red-dim/65 px-3 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0 text-red" />
             <span className="font-semibold text-red">FAIL — {faultVariant.title}</span>
-            <span className="rounded border border-red/30 bg-card px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red">
+            <span className="rounded border border-red/30 bg-background px-1.5 py-0.5 font-mono text-[10px] font-medium text-red">
               {faultVariant.badge}
             </span>
           </div>
-          <p className="text-prose">{faultVariant.explanation}</p>
-          <p className="rounded bg-card px-2 py-1 font-mono text-[11.5px] font-medium text-red">
+          <p className="text-ink">{faultVariant.explanation}</p>
+          <p className="rounded border border-border bg-background px-2 py-1 font-mono text-[11.5px] font-medium text-red">
             verifier.py → {faultVariant.verifierFeedback}
           </p>
         </div>
       ) : null}
 
       {/* 8 CPython verifier.py Check Pills */}
-      <div className="panel space-y-2 p-3">
+      <div className="space-y-2 rounded-[8px] border border-border bg-background p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-2">
+          <span className="font-mono text-[11px] font-medium text-ink-2">
             8 CPython 3.12 verifier.py code-object checks (zero execution)
           </span>
           <span className="font-mono text-[11px] text-ink-2">
@@ -618,18 +620,18 @@ function VerifierInspectorPanel() {
                 type="button"
                 onClick={() => setSelectedCheckId((prev) => (prev === check.id ? null : check.id))}
                 className={cn(
-                  "flex items-center justify-between gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-left font-mono text-[11px] transition-all",
+                  "flex cursor-pointer items-center justify-between gap-1.5 rounded-[6px] border px-2.5 py-1.5 text-left font-mono text-[11px] transition-colors",
                   failed
-                    ? "border-red/60 bg-red-dim font-semibold text-red"
-                    : "border-green/30 bg-green-dim text-green hover:shadow-[0_0_14px_-6px_var(--green)]",
-                  inspected && "ring-1 ring-foreground/40",
+                    ? "border-red/50 bg-red-dim font-medium text-red"
+                    : "border-border bg-surface text-ink hover:border-edge hover:bg-hover",
+                  inspected && "border-foreground",
                 )}
               >
                 <span className="truncate">{check.label}</span>
                 <span
                   className={cn(
-                    "shrink-0 rounded px-1 py-px text-[9.5px] font-bold",
-                    failed ? "bg-red text-white" : "bg-green text-[var(--card)]",
+                    "shrink-0 rounded px-1.5 py-px text-[9.5px] font-semibold",
+                    failed ? "bg-red text-white" : "bg-green-dim text-green",
                   )}
                 >
                   {failed ? "FAIL" : "PASS"}
@@ -640,37 +642,18 @@ function VerifierInspectorPanel() {
         </div>
 
         {activeCheckDef ? (
-          <div className="rounded-md border border-border bg-surface px-2.5 py-2 text-xs text-ink-2">
+          <div className="rounded-[6px] border border-border bg-surface px-2.5 py-2 text-xs text-ink-2">
             <span className="font-mono font-semibold text-ink">{activeCheckDef.field}</span> —{" "}
             {activeCheckDef.description}
           </div>
         ) : null}
       </div>
 
-      {/* Linked 2-Column Code ↔ Bytecode View, framed as an always-dark disassembly IDE */}
-      <div className="ide-window dark">
-        <div className="ide-bar">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="ide-dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="ide-tab">
-              <Code2 className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
-              <span className="truncate">{ftMistralWorkedExample.qualname}</span>
-            </span>
-            <span className="hidden truncate sm:inline">↔ dis · normalized</span>
-          </div>
-          <span className="ide-badge">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            {ftMistralWorkedExample.pythonVersion} · verifier.py
-          </span>
-        </div>
-
+      {/* Linked 2-Column Code ↔ Bytecode View (clean native light/dark matte frame) */}
+      <div className="overflow-hidden rounded-[8px] border border-border bg-background">
         {/* Interactive Cross-Highlight Status Strip */}
         <div
-          className="ide-status border-t-0 border-b border-border text-[11px]"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 font-mono text-[11px] text-ink-2"
           aria-live="polite"
         >
           {verifiedVariant ? (
@@ -678,7 +661,7 @@ function VerifierInspectorPanel() {
               <>
                 <span className="text-ink">
                   <strong>Line {activeLineObj.lineNumber}</strong>
-                  {activeFocusInstr !== null ? ` (focused instr #${activeFocusInstr})` : ""} ↔{" "}
+                  {activeFocusInstr !== null ? ` (instr #${activeFocusInstr})` : ""} ↔{" "}
                   <strong className="text-yellow">
                     {activeLineObj.instrIndices.length} instructions
                   </strong>{" "}
@@ -691,7 +674,7 @@ function VerifierInspectorPanel() {
                       setPinnedLine(null);
                       setPinnedInstr(null);
                     }}
-                    className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10.5px] text-ink hover:bg-hover"
+                    className="cursor-pointer rounded border border-border bg-background px-1.5 py-0.5 text-[10.5px] text-ink hover:border-edge hover:bg-hover"
                   >
                     Unpin
                   </button>
@@ -701,8 +684,8 @@ function VerifierInspectorPanel() {
               </>
             ) : (
               <span>
-                Hover or click any Python source line on the left — or any CPython 3.12 opcode on
-                the right — to cross-highlight the exact compilation mapping.
+                Hover or click any Python line on the left — or any CPython 3.12 opcode on the right
+                — to cross-highlight the exact compilation mapping.
               </span>
             )
           ) : (
@@ -712,13 +695,13 @@ function VerifierInspectorPanel() {
           )}
         </div>
 
-        <div className="ide-split">
+        <div className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
           {/* Left Column: Python Source */}
-          <div className="ide-pane">
-            <div className="ide-pane-head">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                <Code2 className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
-                Python Source ({ftMistralWorkedExample.qualname})
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center justify-between border-b border-border bg-surface/55 px-3 py-2 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                <Code2 className="h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
+                Python source ({ftMistralWorkedExample.qualname})
               </span>
               <span className="text-ink-2">
                 {verifiedVariant
@@ -751,10 +734,10 @@ function VerifierInspectorPanel() {
                           );
                         }}
                         className={cn(
-                          "flex w-full items-baseline gap-2.5 rounded-[5px] px-2 py-1 text-left transition-colors",
+                          "flex w-full cursor-pointer items-baseline gap-2.5 rounded-[4px] px-2 py-1 text-left transition-colors",
                           isActive
-                            ? "bg-yellow-dim text-ink shadow-[inset_2px_0_0_var(--yellow),0_0_18px_-8px_var(--yellow)] ring-1 ring-yellow/45"
-                            : "text-ink hover:bg-hover/80",
+                            ? "bg-yellow-dim text-ink shadow-[inset_2px_0_0_var(--yellow)]"
+                            : "text-ink hover:bg-hover",
                         )}
                       >
                         <span className="num w-5 shrink-0 select-none border-r border-border pr-2 text-right text-[10.5px] text-ink-2">
@@ -784,8 +767,8 @@ function VerifierInspectorPanel() {
                       <div
                         key={lineNo}
                         className={cn(
-                          "flex items-baseline gap-2.5 rounded-[5px] px-2 py-1",
-                          isFault ? "bg-red-dim ring-1 ring-red/50" : "text-ink",
+                          "flex items-baseline gap-2.5 rounded-[4px] px-2 py-1",
+                          isFault ? "bg-red-dim shadow-[inset_2px_0_0_var(--red)]" : "text-ink",
                         )}
                       >
                         <span className="num w-5 shrink-0 select-none border-r border-border pr-2 text-right text-[10.5px] text-ink-2">
@@ -806,11 +789,11 @@ function VerifierInspectorPanel() {
           </div>
 
           {/* Right Column: Normalized CPython 3.12 Bytecode */}
-          <div className="ide-pane">
-            <div className="ide-pane-head">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                <Binary className="h-3.5 w-3.5 text-blue" aria-hidden="true" />
-                Normalized CPython 3.12 Bytecode
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center justify-between border-b border-border bg-surface/55 px-3 py-2 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                <Binary className="h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
+                Normalized CPython 3.12 bytecode
               </span>
               <span className="num text-ink-2">
                 {ftMistralWorkedExample.instructionCount} instructions
@@ -818,7 +801,7 @@ function VerifierInspectorPanel() {
             </div>
 
             {/* Code-Object Header */}
-            <div className="border-b border-border bg-surface/60 px-3 py-2 font-mono text-[11px] leading-snug">
+            <div className="border-b border-border bg-surface/35 px-3 py-2 font-mono text-[11px] leading-snug">
               {ftMistralWorkedExample.headerLines.map((header) => {
                 const colonIdx = header.indexOf(":");
                 const keyPart = colonIdx >= 0 ? header.slice(0, colonIdx + 1) : "";
@@ -830,7 +813,7 @@ function VerifierInspectorPanel() {
                     key={header}
                     className={cn(
                       "flex items-baseline justify-between gap-2 rounded px-1.5 py-0.5",
-                      isFaultHeader && "bg-red-dim text-red ring-1 ring-red/45",
+                      isFaultHeader && "bg-red-dim text-red shadow-[inset_2px_0_0_var(--red)]",
                     )}
                   >
                     <span className="truncate">
@@ -864,7 +847,9 @@ function VerifierInspectorPanel() {
                       key={instr.index}
                       className={cn(
                         "flex items-baseline gap-2.5 rounded-[4px] px-2 py-0.5",
-                        isHighlighted ? "bg-red-dim text-red ring-1 ring-red/45" : "text-ink",
+                        isHighlighted
+                          ? "bg-red-dim text-red shadow-[inset_2px_0_0_var(--red)]"
+                          : "text-ink",
                       )}
                     >
                       <span className="num w-5 shrink-0 text-right text-[10.5px] text-ink-2">
@@ -903,12 +888,12 @@ function VerifierInspectorPanel() {
                       setPinnedInstr((cur) => (cur === instr.index ? null : instr.index));
                     }}
                     className={cn(
-                      "flex w-full items-baseline gap-2.5 rounded-[4px] px-2 py-0.5 text-left transition-colors",
+                      "flex w-full cursor-pointer items-baseline gap-2.5 rounded-[4px] px-2 py-0.5 text-left transition-colors",
                       isDirectFocus
-                        ? "bg-yellow text-[var(--on-ours)] font-semibold shadow-[0_0_16px_-4px_var(--yellow)]"
+                        ? "bg-yellow text-[var(--on-ours)] font-semibold"
                         : isHighlighted
-                          ? "bg-yellow-dim text-ink shadow-[inset_2px_0_0_var(--yellow)] ring-1 ring-yellow/35"
-                          : "text-ink hover:bg-hover/80",
+                          ? "bg-yellow-dim text-ink shadow-[inset_2px_0_0_var(--yellow)]"
+                          : "text-ink hover:bg-hover",
                     )}
                   >
                     <span
@@ -960,17 +945,21 @@ export function BytecodeVerifierExplorer() {
     <div className="space-y-4">
       {/* Top Tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="seg" role="tablist" aria-label="Bytecode verifier explorer tabs">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-background p-1"
+          role="tablist"
+          aria-label="Bytecode verifier explorer tabs"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={tab === "models"}
             onClick={() => setTab("models")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors",
               tab === "models"
-                ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
-                : "text-ink-2 hover:bg-hover hover:text-ink",
+                ? "border-edge bg-hover text-ink"
+                : "border-transparent text-ink-2 hover:bg-hover/60 hover:text-ink",
             )}
           >
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -982,10 +971,10 @@ export function BytecodeVerifierExplorer() {
             aria-selected={tab === "verifier"}
             onClick={() => setTab("verifier")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-xs font-medium transition-colors",
               tab === "verifier"
-                ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
-                : "text-ink-2 hover:bg-hover hover:text-ink",
+                ? "border-edge bg-hover text-ink"
+                : "border-transparent text-ink-2 hover:bg-hover/60 hover:text-ink",
             )}
           >
             <Binary className="h-3.5 w-3.5" aria-hidden="true" />

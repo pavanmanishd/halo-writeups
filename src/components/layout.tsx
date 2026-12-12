@@ -4,7 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ArticleFoot, LayoutProgressContext, ReadProgressBar } from "@/components/article";
 import { CommandPalette, CommandPaletteTrigger } from "@/components/command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { entryCards } from "@/data/entries";
+import { TEAM_LEAD, WRITEUPS_REPO_URL } from "@/data/shared";
 import type { EntryCard } from "@/data/types";
 
 export function Layout({
@@ -28,19 +28,10 @@ export function Layout({
           Skip to the writeup
         </a>
         <div className="top-wrap">
-          <header className="top wide">
-            <div className="flex min-w-0 items-center">
-              <Link to="/" className="brand">
-                <span className="brand-mark" aria-hidden="true" />
-                <span>
-                  Halo <span className="brand-sub">writeups</span>
-                </span>
-              </Link>
-              <span className="status-chip" title="Every entry checked against archived run logs">
-                <span className="live-dot" aria-hidden="true" />
-                <b>{entryCards.length}</b> entries verified
-              </span>
-            </div>
+          <header className="top col">
+            <Link to="/" className="mark">
+              Halo writeups
+            </Link>
             <nav aria-label="Writeups">
               <Link to="/" hash="optimization" activeOptions={{ includeHash: true }}>
                 Optimization
@@ -64,22 +55,19 @@ export function Layout({
           ) : null}
         </main>
 
-        <footer className="foot wide">
-          <span className="foot-brand">
-            <span className="brand-mark" aria-hidden="true" />
-            <span>Halo writeups · Team lead: @pavanmanishd</span>
-          </span>
+        <footer className="foot col">
+          <span>Halo writeups · {TEAM_LEAD}</span>
           <span className="foot-links">
-            <a
-              href="https://github.com/pavanmanishd/halo-writeups"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Built with Lovable · Open source on GitHub
+            <a href={WRITEUPS_REPO_URL} target="_blank" rel="noreferrer">
+              Built with Lovable · GitHub
             </a>
             <span aria-hidden="true">·</span>
             <a href="https://github.com/whitecircle/halo" target="_blank" rel="noreferrer">
-              Halo on GitHub
+              Halo
+            </a>
+            <span aria-hidden="true">·</span>
+            <a href="https://pavanmanishd.github.io/" target="_blank" rel="noreferrer">
+              pavanmanishd.github.io
             </a>
           </span>
         </footer>

@@ -1,16 +1,6 @@
 import * as React from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Cpu,
-  FlaskConical,
-  Layers,
-  RotateCcw,
-  SlidersHorizontal,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, Check, ChevronDown, RotateCcw } from "lucide-react";
 
 import { CodeBlock } from "@/components/code-block";
 import { launchGain, phaseTotals } from "@/components/opt/phases";
@@ -82,8 +72,8 @@ const FEATURED_ORDER: Record<string, number> = {
 };
 
 const INTERACTIVE_CTA: Record<string, string> = {
-  "ft-hf": "Open writeup & playable simulator",
-  "ft-mistral": "Open writeup & verifier explorer",
+  "ft-hf": "Open writeup & simulator",
+  "ft-mistral": "Open writeup & verifier",
   "opt-hf": "Open writeup & command builder",
   "opt-meta": "Open writeup & ablation explorer",
   "opt-mistral": "Open writeup & phase explorer",
@@ -110,7 +100,6 @@ function selectRepresentativePoints(points: OptPoint[]): {
     return { selected: [...fitted, ...oursOnly], omittedFittedCount: 0 };
   }
 
-  // Pick highest-speedup point, largest-batch / mid point, and longest fitted sequence
   let bestSpeedupIdx = 0;
   let bestRatio = -1;
   fitted.forEach((p, idx) => {
@@ -160,7 +149,6 @@ function buildOptRow(entry: OptEntry, maxOptGain: number): WorkbenchRow {
   const geoOurs = geometricMean(fitted.map((p) => p.ours));
   const wholeLaunchRatio = launchGain(entry) ?? phaseTotals(entry).gain;
 
-  // Compact secondary hint under the gain bar
   let secondaryHint = `${fmtSpeedupX(wholeLaunchRatio)} launch`;
   if (oursOnly.length > 0) {
     secondaryHint = `${fmtSpeedupX(wholeLaunchRatio)} launch · 32k fits`;
@@ -173,18 +161,15 @@ function buildOptRow(entry: OptEntry, maxOptGain: number): WorkbenchRow {
     }
   }
 
-  // Log-scaled proportional bar: 12% base reference (1x), remaining 88% spans log10(1) -> log10(maxOptGain)
   const logDenom = Math.log10(Math.max(maxOptGain, 2));
   const logFrac = Math.min(1, Math.max(0, Math.log10(Math.max(gain, 1)) / logDenom));
   const barBasePct = 12;
   const barTotalPct = barBasePct + logFrac * (100 - barBasePct);
 
-  // Deduplicated passing kit checks
   const checkNames = Array.from(
     new Set(fitted.flatMap((p) => p.checks.filter((c) => c.ok).map((c) => c.name))),
   );
 
-  // Breakdown rows: CPU stages when single-point with cpuPhases, else representative measured points
   let proofSplitsTitle = `Measured points (${fitted.length} fitted${oursOnly.length ? ` + ${oursOnly.length} unlocked` : ""})`;
   let proofSplits: ProofSplitRow[] = [];
   let proofSplitsFootnote: string | undefined;
@@ -290,7 +275,6 @@ function buildFtRow(entry: FtEntry): WorkbenchRow {
 
   const headlineDisplay = `${beforePct.toFixed(1)}% → ${afterPct.toFixed(1)}%`;
 
-  // Derive hardware concisely from entry platforms/reproduce without hardcoding numbers
   const usesH200 =
     entry.reproduce.some((r) => r.note?.includes("H200")) ||
     entry.platforms.some((p) => p.use.includes("H200"));
@@ -332,8 +316,6 @@ function buildFtRow(entry: FtEntry): WorkbenchRow {
     .map((m) => `${m.label.split(",")[0]}: ${m.base} → ${m.ours}`)
     .join(" · ");
 
-  // Normalized ratio-comparable rank for "Highest gain" across mixed tracks:
-  // relative multiplier (e.g. 70.7/9.1 = 7.77x) or ppGain/10 when base is 0 (7.78)
   const gainSortValue = beforePct > 0 ? afterPct / beforePct : ppGain / 10;
 
   return {
@@ -383,7 +365,6 @@ export function BenchmarkWorkbench() {
   const [sortBy, setSortBy] = React.useState<SortKey>("featured");
   const [expandedSlug, setExpandedSlug] = React.useState<string | null>(null);
 
-  // Sync top-navbar #optimization / #post-training hash links to the active filter tab
   React.useEffect(() => {
     const clean = locationHash.replace(/^#/, "");
     if (clean === "optimization") {
@@ -433,89 +414,80 @@ export function BenchmarkWorkbench() {
     { id: "post-training", label: `Post-training (${counts.ftCount})`, anchorId: "post-training" },
   ];
 
-  const hardwarePills: { id: HardwareFilter; label: string }[] = [
+  const hardwareOptions: { id: HardwareFilter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "gpu", label: `GPU (${counts.gpuCount})` },
-    { id: "cpu", label: `CPU 16-core (${counts.cpuCount})` },
+    { id: "cpu", label: `CPU (${counts.cpuCount})` },
   ];
 
   const sortOptions: { id: SortKey; label: string }[] = [
     { id: "featured", label: "Featured" },
-    { id: "gain", label: "Highest gain" },
-    { id: "alpha", label: "Track A–Z" },
+    { id: "gain", label: "Gain" },
+    { id: "alpha", label: "A–Z" },
   ];
 
   return (
-    <div className="space-y-3">
-      {/* Filter & Sort Toolbar */}
-      <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--line)] bg-[var(--card)] p-3 shadow-[var(--hl)] sm:p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Group Tabs */}
-          <div role="tablist" aria-label="Filter by competition track" className="seg">
-            {groupTabs.map((tab) => {
-              const active = group === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  id={tab.anchorId}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setGroup(tab.id)}
-                  className={cn(
-                    "scroll-mt-24 rounded-[7px] px-3 py-1 text-[12.5px] font-medium transition-colors",
-                    active
-                      ? "bg-[var(--card)] text-[var(--ink)] shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-[var(--edge)]"
-                      : "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Live match count */}
-          <span className="num font-mono text-[11.5px] text-[var(--ink-2)]">
-            Showing{" "}
-            <strong className="font-semibold text-[var(--ink)]">{filteredRows.length}</strong> of{" "}
-            {counts.total} tracks
-          </span>
+    <div className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--bg)]">
+      {/* Integrated Matte Filter & Sort Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--line)] bg-[var(--slab)] px-3.5 py-2.5 sm:px-4">
+        {/* Track Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Filter by competition track"
+          className="inline-flex flex-wrap items-center gap-1"
+        >
+          {groupTabs.map((tab) => {
+            const active = group === tab.id;
+            return (
+              <button
+                key={tab.id}
+                id={tab.anchorId}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setGroup(tab.id)}
+                className={cn(
+                  "scroll-mt-24 cursor-pointer rounded-[6px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors",
+                  active
+                    ? "border-[var(--edge)] bg-[var(--bg)] text-[var(--fg)]"
+                    : "border-transparent bg-transparent text-[var(--muted-text)] hover:bg-[var(--hover)] hover:text-[var(--fg)]",
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Hardware & Sort Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--line)] pt-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-2)]">
-              <Cpu className="h-3 w-3" aria-hidden="true" />
-              Hardware
-            </span>
-            {hardwarePills.map((pill) => {
-              const active = hardware === pill.id;
+        {/* Hardware & Sort Controls */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px]">
+          <div className="inline-flex items-center gap-1" role="group" aria-label="Filter hardware">
+            <span className="mr-0.5 text-[11.5px] text-[var(--muted-text)]">Hardware</span>
+            {hardwareOptions.map((opt) => {
+              const active = hardware === opt.id;
               return (
                 <button
-                  key={pill.id}
+                  key={opt.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setHardware(pill.id)}
+                  onClick={() => setHardware(opt.id)}
                   className={cn(
-                    "rounded-full border px-2.5 py-0.5 font-mono text-[11.5px] font-medium transition-colors",
+                    "cursor-pointer rounded-[5px] border px-2 py-0.5 font-mono text-[11.5px] transition-colors",
                     active
-                      ? "border-[color-mix(in_srgb,var(--blue)_45%,transparent)] bg-[var(--blue-dim)] text-[var(--blue)]"
-                      : "border-[var(--line)] bg-[var(--bg)] text-[var(--ink-2)] hover:border-[var(--edge)] hover:text-[var(--ink)]",
+                      ? "border-[var(--edge)] bg-[var(--bg)] font-medium text-[var(--fg)]"
+                      : "border-transparent text-[var(--muted-text)] hover:text-[var(--fg)]",
                   )}
                 >
-                  {pill.label}
+                  {opt.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-2)]">
-              <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-              Sort
-            </span>
+          <span aria-hidden="true" className="hidden h-3.5 w-px bg-[var(--line)] sm:inline-block" />
+
+          <div className="inline-flex items-center gap-1" role="group" aria-label="Sort tracks">
+            <span className="mr-0.5 text-[11.5px] text-[var(--muted-text)]">Sort</span>
             {sortOptions.map((opt) => {
               const active = sortBy === opt.id;
               return (
@@ -525,10 +497,10 @@ export function BenchmarkWorkbench() {
                   aria-pressed={active}
                   onClick={() => setSortBy(opt.id)}
                   className={cn(
-                    "rounded-[6px] border px-2.5 py-0.5 text-[12px] font-medium transition-colors",
+                    "cursor-pointer rounded-[5px] border px-2 py-0.5 text-[11.5px] transition-colors",
                     active
-                      ? "border-[color-mix(in_srgb,var(--yellow)_45%,var(--line))] bg-[var(--yellow-dim)] text-[var(--yellow)]"
-                      : "border-[var(--line)] bg-[var(--bg)] text-[var(--ink-2)] hover:border-[var(--edge)] hover:text-[var(--ink)]",
+                      ? "border-[var(--edge)] bg-[var(--bg)] font-medium text-[var(--fg)]"
+                      : "border-transparent text-[var(--muted-text)] hover:text-[var(--fg)]",
                   )}
                 >
                   {opt.label}
@@ -539,329 +511,293 @@ export function BenchmarkWorkbench() {
         </div>
       </div>
 
-      {/* Responsive Comparison Table / List */}
-      <div className="overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--card)] shadow-[var(--hl),var(--shadow-card)]">
-        {/* Desktop Column Headers */}
-        <div
-          aria-hidden="true"
-          className="hidden border-b border-[var(--line)] bg-[var(--slab)] px-4 py-2 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-2)] lg:grid lg:grid-cols-[minmax(0,1.9fr)_10.5rem_11.5rem_13.25rem] lg:items-center lg:gap-4"
-        >
-          <span>Track &amp; Mechanism</span>
-          <span>Hardware &amp; Category</span>
-          <span className="text-right">Verified Gain</span>
-          <span className="text-right">Proof &amp; Writeup</span>
+      {/* Desktop Column Headers */}
+      <div
+        aria-hidden="true"
+        className="hidden border-b border-[var(--line)] px-4 py-2 text-[12px] font-medium text-[var(--muted-text)] lg:grid lg:grid-cols-[minmax(0,2fr)_9.25rem_12.75rem_11rem] lg:items-center lg:gap-4"
+      >
+        <span>Track</span>
+        <span>Hardware</span>
+        <span className="text-right">Verified result</span>
+        <span className="text-right">Proof &amp; writeup</span>
+      </div>
+
+      {filteredRows.length === 0 ? (
+        <div className="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+          <p className="text-[14px] text-[var(--muted-text)]">
+            No tracks match this filter (both post-training entries ran on GPUs).
+          </p>
+          <button
+            type="button"
+            onClick={resetFilters}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--edge)] bg-[var(--slab)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--fg)] transition-colors hover:bg-[var(--hover)]"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            Reset filters
+          </button>
         </div>
+      ) : (
+        <ul className="m-0 list-none divide-y divide-[var(--line)] p-0">
+          {filteredRows.map((row) => {
+            const isExpanded = expandedSlug === row.slug;
+            const drawerId = `quick-proof-${row.slug}`;
 
-        {filteredRows.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
-            <p className="text-[14px] text-[var(--ink-2)]">
-              No tracks match the current filter combination (all post-training runs executed on
-              GPUs).
-            </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-[7px] border border-[var(--edge)] bg-[var(--slab)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink)] transition-colors hover:bg-[var(--hover)]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              Reset filters
-            </button>
-          </div>
-        ) : (
-          <ul className="m-0 list-none divide-y divide-[var(--line)] p-0">
-            {filteredRows.map((row) => {
-              const isExpanded = expandedSlug === row.slug;
-              const drawerId = `quick-proof-${row.slug}`;
-
-              return (
-                <li
-                  key={row.slug}
-                  className={cn("transition-colors", isExpanded && "bg-[var(--slab)]/45")}
+            return (
+              <li key={row.slug}>
+                {/* Summary Row */}
+                <div
+                  className={cn(
+                    "px-3.5 py-3.5 transition-colors sm:px-4",
+                    "grid grid-cols-1 gap-2.5 lg:grid-cols-[minmax(0,2fr)_9.25rem_12.75rem_11rem] lg:items-center lg:gap-4",
+                    isExpanded
+                      ? "border-l-2 border-l-[var(--yellow)] bg-[var(--slab)]/60 pl-3 sm:pl-3.5"
+                      : "hover:bg-[var(--hover)]/65",
+                  )}
                 >
-                  {/* Summary Row */}
-                  <div
-                    className={cn(
-                      "px-3.5 py-3.5 transition-colors sm:px-4",
-                      "grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.9fr)_10.5rem_11.5rem_13.25rem] lg:items-center lg:gap-4",
-                      isExpanded
-                        ? "border-l-2 border-l-[var(--yellow)] pl-3 sm:pl-3.5"
-                        : "hover:bg-[var(--hover)]/60",
-                    )}
-                  >
-                    {/* Col 1: Track Pill, Title & 1-line Mechanism */}
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-start">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span
-                            className={cn(
-                              "inline-flex shrink-0 items-center rounded-[5px] border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none",
-                              row.track === "post-training"
-                                ? "border-[color-mix(in_srgb,var(--blue)_30%,transparent)] bg-[var(--blue-dim)] text-[var(--blue)]"
-                                : "border-[var(--line)] bg-[var(--slab)] text-[var(--ink-2)]",
-                            )}
-                          >
-                            {row.slug}
-                          </span>
-                          <Link
-                            to="/$slug"
-                            params={{ slug: row.slug }}
-                            className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--ink)] no-underline hover:underline hover:decoration-[var(--edge)] hover:underline-offset-4"
-                          >
-                            {row.name}
-                          </Link>
-                        </div>
-
-                        {/* Mobile-only Headline Metric aligned top-right */}
-                        <span className="num shrink-0 font-mono text-[14px] font-semibold text-[var(--yellow)] lg:hidden">
-                          {row.headlineDisplay}
-                        </span>
-                      </div>
-                      <p className="text-[13px] leading-[1.45] text-[var(--text)]">
-                        {renderInlineCode(row.summary)}
-                      </p>
-                    </div>
-
-                    {/* Col 2: Hardware + Category Badges */}
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5 lg:flex-col lg:items-start lg:gap-1">
-                      <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--line)] bg-[var(--slab)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--ink)]">
-                        {row.hardwareKind === "cpu" ? (
-                          <Cpu
-                            className="h-3 w-3 shrink-0 text-[var(--ink-2)]"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Zap
-                            className="h-3 w-3 shrink-0 text-[var(--yellow)]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="truncate">{row.hardwareLabel}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink-2)]">
-                        {row.track === "post-training" ? (
-                          <FlaskConical
-                            className="h-3 w-3 shrink-0 text-[var(--blue)]"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Layers
-                            className="h-3 w-3 shrink-0 text-[var(--ink-2)]"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="truncate">{row.categoryName}</span>
-                      </span>
-                    </div>
-
-                    {/* Col 3: Proportional Visual Gain Bar & Tabular Amber Headline Metric */}
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="hidden items-baseline justify-end gap-2 lg:flex">
-                        <span className="num font-mono text-[14.5px] font-semibold tracking-[-0.02em] text-[var(--yellow)]">
-                          {row.headlineDisplay}
+                  {/* Col 1: Title, Slug & 1-line Summary */}
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-baseline justify-between gap-2 lg:justify-start">
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <Link
+                          to="/$slug"
+                          params={{ slug: row.slug }}
+                          className="truncate text-[14.5px] font-medium tracking-[-0.01em] text-[var(--fg)] no-underline hover:underline hover:decoration-[var(--edge)] hover:underline-offset-4"
+                        >
+                          {row.name}
+                        </Link>
+                        <span className="font-mono text-[11.5px] text-[var(--muted-text)]">
+                          {row.slug}
                         </span>
                       </div>
 
-                      {/* Proportional bar */}
-                      <div
-                        className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--track-grid)]"
-                        role="img"
-                        aria-label={`${row.name}: ${row.headlineDisplay} (${row.barScaleCaption})`}
-                      >
-                        {row.barBasePct > 0 ? (
-                          <div
-                            className="absolute inset-y-0 left-0 bg-[var(--chart-2)]"
-                            style={{ width: `${row.barBasePct}%` }}
-                          />
-                        ) : null}
+                      {/* Mobile-only Headline Metric */}
+                      <span className="num shrink-0 font-mono text-[14px] font-semibold text-[var(--yellow)] lg:hidden">
+                        {row.headlineDisplay}
+                      </span>
+                    </div>
+                    <p className="text-[13px] leading-[1.45] text-[var(--text)]">
+                      {renderInlineCode(row.summary)}
+                    </p>
+                  </div>
+
+                  {/* Col 2: Hardware & Category (plain clean text) */}
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12px] lg:flex-col lg:gap-0.5">
+                    <span className="font-mono text-[12px] text-[var(--fg)]">
+                      {row.hardwareLabel}
+                    </span>
+                    <span className="text-[12px] text-[var(--muted-text)]">{row.categoryName}</span>
+                  </div>
+
+                  {/* Col 3: Tabular Headline Metric & Restrained Flat Progress Bar */}
+                  <div className="min-w-0 space-y-1.5">
+                    <div className="hidden items-baseline justify-end lg:flex">
+                      <span className="num font-mono text-[14px] font-semibold tracking-[-0.02em] text-[var(--yellow)]">
+                        {row.headlineDisplay}
+                      </span>
+                    </div>
+
+                    <div
+                      className="relative h-[3px] w-full overflow-hidden rounded-full bg-[var(--line)]"
+                      role="img"
+                      aria-label={`${row.name}: ${row.headlineDisplay} (${row.barScaleCaption})`}
+                    >
+                      {row.barBasePct > 0 ? (
                         <div
-                          className="absolute inset-y-0 rounded-r-full bg-gradient-to-r from-[color-mix(in_srgb,var(--yellow)_55%,transparent)] to-[var(--yellow)] shadow-[0_0_10px_color-mix(in_srgb,var(--yellow)_55%,transparent)] transition-all duration-300"
-                          style={{
-                            left: `${row.barBasePct}%`,
-                            width: `${Math.max(2.5, row.barTotalPct - row.barBasePct)}%`,
-                          }}
+                          className="absolute inset-y-0 left-0 bg-[var(--edge)]"
+                          style={{ width: `${row.barBasePct}%` }}
                         />
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] text-[var(--ink-2)]">
-                        <span className="truncate">{row.secondaryHint}</span>
-                        <span className="shrink-0 opacity-80">{row.barScaleCaption}</span>
-                      </div>
+                      ) : null}
+                      <div
+                        className="absolute inset-y-0 rounded-r-full bg-[var(--fg)]/75 transition-all duration-300"
+                        style={{
+                          left: `${row.barBasePct}%`,
+                          width: `${Math.max(2.5, row.barTotalPct - row.barBasePct)}%`,
+                        }}
+                      />
                     </div>
 
-                    {/* Col 4: Quick Proof Toggle + Read Writeup Link */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 lg:justify-end lg:pt-0">
-                      <button
-                        type="button"
-                        aria-expanded={isExpanded}
-                        aria-controls={drawerId}
-                        onClick={() => toggleProof(row.slug)}
+                    <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[var(--muted-text)]">
+                      <span className="truncate">{row.secondaryHint}</span>
+                      {row.barMode === "percent" ? (
+                        <span className="shrink-0">{row.barScaleCaption}</span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Col 4: Quick Proof Toggle + Quiet Writeup Link */}
+                  <div className="flex items-center justify-between gap-2.5 pt-0.5 lg:justify-end lg:pt-0">
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-controls={drawerId}
+                      onClick={() => toggleProof(row.slug)}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 py-1 text-[12px] font-medium transition-colors",
+                        isExpanded
+                          ? "border-[var(--edge)] bg-[var(--hover)] text-[var(--fg)]"
+                          : "border-[var(--line)] bg-transparent text-[var(--text)] hover:border-[var(--edge)] hover:bg-[var(--hover)] hover:text-[var(--fg)]",
+                      )}
+                    >
+                      <span>Quick proof</span>
+                      <ChevronDown
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-colors",
-                          isExpanded
-                            ? "border-[color-mix(in_srgb,var(--yellow)_45%,var(--line))] bg-[var(--yellow-dim)] text-[var(--yellow)]"
-                            : "border-[var(--line)] bg-[var(--slab)] text-[var(--ink)] shadow-[var(--hl)] hover:border-[var(--edge)] hover:bg-[var(--hover)]",
+                          "h-3.5 w-3.5 text-[var(--muted-text)] transition-transform duration-200",
+                          isExpanded && "rotate-180 text-[var(--fg)]",
                         )}
-                      >
-                        <span>Quick proof</span>
-                        <ChevronDown
-                          className={cn(
-                            "h-3.5 w-3.5 transition-transform duration-200",
-                            isExpanded && "rotate-180",
-                          )}
-                          aria-hidden="true"
-                        />
-                      </button>
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    <Link
+                      to="/$slug"
+                      params={{ slug: row.slug }}
+                      className="group/read inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--muted-text)] no-underline transition-colors hover:text-[var(--fg)]"
+                    >
+                      <span>Read</span>
+                      <ArrowRight
+                        className="h-3.5 w-3.5 transition-transform group-hover/read:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Expandable Inline Quick-Proof Drawer */}
+                {isExpanded ? (
+                  <div
+                    id={drawerId}
+                    role="region"
+                    aria-label={`Quick proof for ${row.name}`}
+                    className="border-t border-[var(--line)] border-l-2 border-l-[var(--yellow)] bg-[var(--slab)] px-3.5 py-4 sm:px-5"
+                  >
+                    {/* Top Verified Summary & Provenance */}
+                    <div className="flex flex-col gap-3 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="font-mono text-[11px] text-[var(--muted-text)]">
+                          {row.proofHeadlineLabel}
+                        </div>
+                        <div className="num font-mono text-[15px] font-semibold text-[var(--fg)]">
+                          {row.proofBaselineOurs}
+                        </div>
+                        <div className="font-mono text-[11.5px] text-[var(--muted-text)]">
+                          {row.proofProvenance}
+                        </div>
+                      </div>
 
                       <Link
                         to="/$slug"
                         params={{ slug: row.slug }}
-                        className="group/read inline-flex items-center gap-1 rounded-[7px] border border-[color-mix(in_srgb,var(--yellow)_40%,var(--line))] bg-[var(--yellow-dim)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--yellow)] no-underline transition-colors hover:border-[var(--yellow)]"
+                        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-[6px] bg-[var(--fg)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--bg)] no-underline transition-opacity hover:opacity-88"
                       >
-                        <span>Read writeup</span>
-                        <ArrowRight
-                          className="h-3.5 w-3.5 transition-transform group-hover/read:translate-x-0.5"
-                          aria-hidden="true"
-                        />
+                        <span>{row.writeupCtaLabel}</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
                     </div>
-                  </div>
 
-                  {/* Expandable Inline Quick-Proof Drawer */}
-                  {isExpanded ? (
-                    <div
-                      id={drawerId}
-                      role="region"
-                      aria-label={`Quick proof for ${row.name}`}
-                      className="border-t border-[var(--line)] border-l-2 border-l-[var(--yellow)] bg-[var(--slab)] px-3.5 py-4 sm:px-5"
-                    >
-                      {/* Top Verified Summary & Provenance */}
-                      <div className="flex flex-col gap-3 border-b border-[var(--line)] pb-3.5 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0 space-y-1">
-                          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--ink-2)]">
-                            {row.proofHeadlineLabel}
-                          </div>
-                          <div className="num font-mono text-[15px] font-semibold text-[var(--ink)]">
-                            {row.proofBaselineOurs}
-                          </div>
-                          <div className="font-mono text-[11.5px] text-[var(--ink-2)]">
-                            {row.proofProvenance}
-                          </div>
-                        </div>
-
-                        <Link
-                          to="/$slug"
-                          params={{ slug: row.slug }}
-                          className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-[7px] bg-[var(--yellow)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--on-ours)] no-underline transition-opacity hover:opacity-90"
+                    {/* Passing Checks */}
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span className="mr-1 font-mono text-[11px] text-[var(--muted-text)]">
+                        Checks:
+                      </span>
+                      {row.proofChecks.map((check) => (
+                        <span
+                          key={check}
+                          className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--line)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg)]"
                         >
-                          <span>{row.writeupCtaLabel}</span>
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Link>
-                      </div>
-
-                      {/* Green Verified Kit / Verifier Check Pills */}
-                      <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
-                        <span className="mr-1 font-mono text-[10.5px] uppercase tracking-[0.06em] text-[var(--ink-2)]">
-                          Verified checks
+                          <Check
+                            className="h-3 w-3 shrink-0 text-[var(--green)]"
+                            aria-hidden="true"
+                          />
+                          <span>{check}</span>
                         </span>
-                        {row.proofChecks.map((check) => (
-                          <span
-                            key={check}
-                            className="inline-flex items-center gap-1 rounded-full border border-green/30 bg-green-dim px-2 py-0.5 font-mono text-[11px] font-medium text-green shadow-[0_0_10px_-4px_var(--green)]"
-                          >
-                            <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>{check}</span>
+                      ))}
+                    </div>
+
+                    {/* Two-Column Proof Content: Measured Splits + Copyable Command */}
+                    <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+                      {/* Left: Top Measured Points / Splits */}
+                      <div className="min-w-0 rounded-[8px] border border-[var(--line)] bg-[var(--bg)] p-3">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-medium text-[var(--muted-text)]">
+                            {row.proofSplitsTitle}
                           </span>
-                        ))}
+                          <span className="font-mono text-[10.5px] text-[var(--muted-text)]">
+                            base → ours
+                          </span>
+                        </div>
+
+                        <div className="divide-y divide-[var(--line)]">
+                          {row.proofSplits.map((split) => (
+                            <div
+                              key={split.label}
+                              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[12.5px]"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-medium text-[var(--fg)]">{split.label}</span>
+                                {split.detail ? (
+                                  <span className="num ml-2 font-mono text-[11px] text-[var(--muted-text)]">
+                                    ({split.detail})
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="num flex shrink-0 items-baseline gap-2 font-mono text-[12px]">
+                                <span className="text-[var(--muted-text)]">
+                                  {split.baseline} →{" "}
+                                  <strong className="font-semibold text-[var(--fg)]">
+                                    {split.ours}
+                                  </strong>
+                                </span>
+                                <span
+                                  className={cn(
+                                    "rounded px-1.5 py-0.5 text-[11px] font-medium",
+                                    split.highlight
+                                      ? "bg-[var(--yellow-dim)] text-[var(--yellow)]"
+                                      : "bg-[var(--slab)] text-[var(--muted-text)]",
+                                  )}
+                                >
+                                  {split.delta}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {row.proofSplitsFootnote ? (
+                          <p className="mt-2.5 border-t border-[var(--line)] pt-2 text-[11.5px] leading-[1.45] text-[var(--muted-text)]">
+                            {renderInlineCode(row.proofSplitsFootnote)}
+                          </p>
+                        ) : null}
                       </div>
 
-                      {/* Two-Column Proof Content: Measured Splits + Copyable Command */}
-                      <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-                        {/* Left: Top Measured Points / Splits */}
-                        <div className="min-w-0 rounded-[10px] border border-[var(--line)] bg-[var(--card)] p-3 shadow-[var(--hl)]">
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--ink-2)]">
-                              {row.proofSplitsTitle}
-                            </span>
-                            <span className="font-mono text-[10.5px] text-[var(--ink-2)]">
-                              base → ours
-                            </span>
-                          </div>
-
-                          <div className="divide-y divide-[var(--line)]">
-                            {row.proofSplits.map((split) => (
-                              <div
-                                key={split.label}
-                                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-[12.5px]"
-                              >
-                                <div className="min-w-0">
-                                  <span className="font-medium text-[var(--ink)]">
-                                    {split.label}
-                                  </span>
-                                  {split.detail ? (
-                                    <span className="num ml-2 font-mono text-[11px] text-[var(--ink-2)]">
-                                      ({split.detail})
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <div className="num flex shrink-0 items-baseline gap-2 font-mono text-[12px]">
-                                  <span className="text-[var(--ink-2)]">
-                                    {split.baseline} →{" "}
-                                    <strong className="font-semibold text-[var(--ink)]">
-                                      {split.ours}
-                                    </strong>
-                                  </span>
-                                  <span
-                                    className={cn(
-                                      "rounded px-1.5 py-0.5 text-[11px] font-semibold",
-                                      split.highlight
-                                        ? "bg-[var(--yellow-dim)] text-[var(--yellow)]"
-                                        : "bg-[var(--slab)] text-[var(--ink-2)]",
-                                    )}
-                                  >
-                                    {split.delta}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
-                          {row.proofSplitsFootnote ? (
-                            <p className="mt-2.5 border-t border-[var(--line)] pt-2 text-[11.5px] leading-[1.45] text-[var(--ink-2)]">
-                              {renderInlineCode(row.proofSplitsFootnote)}
-                            </p>
-                          ) : null}
-                        </div>
-
-                        {/* Right: Primary Reproduce Command */}
-                        <div className="min-w-0 space-y-1.5">
-                          {row.primaryCommand ? (
-                            <>
-                              <div className="font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--ink-2)]">
-                                Reproduce · {row.primaryCommand.label}
-                              </div>
-                              <CodeBlock
-                                code={row.primaryCommand.code}
-                                label="shell"
-                                maxLines={6}
-                                className="my-0"
-                              />
-                              {row.primaryCommand.note ? (
-                                <p className="text-[11.5px] leading-[1.45] text-[var(--ink-2)]">
-                                  {renderInlineCode(row.primaryCommand.note)}
-                                </p>
-                              ) : null}
-                            </>
-                          ) : null}
-                        </div>
+                      {/* Right: Primary Reproduce Command */}
+                      <div className="min-w-0 space-y-1.5">
+                        {row.primaryCommand ? (
+                          <>
+                            <div className="font-mono text-[11px] font-medium text-[var(--muted-text)]">
+                              Reproduce · {row.primaryCommand.label}
+                            </div>
+                            <CodeBlock
+                              code={row.primaryCommand.code}
+                              label="shell"
+                              maxLines={6}
+                              className="my-0"
+                            />
+                            {row.primaryCommand.note ? (
+                              <p className="text-[11.5px] leading-[1.45] text-[var(--muted-text)]">
+                                {renderInlineCode(row.primaryCommand.note)}
+                              </p>
+                            ) : null}
+                          </>
+                        ) : null}
                       </div>
                     </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
