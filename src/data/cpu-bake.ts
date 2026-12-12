@@ -13,55 +13,55 @@ export const cpuSample =
 export function cpuBaseAbstract(kind: "tokenization" | "data-processing"): string {
   const pack =
     kind === "data-processing"
-      ? " It then packs the token rows into 4,096-token sequences with best-fit decreasing, 1,000 rows per unit, and saves the dataset."
+      ? " It then packs token rows into 4,096-token sequences with best-fit decreasing (1,000 rows per unit) and saves the dataset."
       : "";
-  return `This row times Halo's dataset bake on 16 pinned CPUs over ${cpuSample}. On the base, Halo loads the tokenizer, reads the sample through datasets (copying to and from a cache shard), maps a Python function over 16 worker processes with one tokenizer call per document, and runs a second full pass to drop rejected rows.${pack} The kit's clock covers everything from the tokenizer load to the last write.`;
+  return `This row times Halo's offline dataset bake on 16 pinned CPUs over ${cpuSample}. Stock Halo loads the tokenizer, copies the Parquet sample into and out of a \`datasets\` cache shard, maps a Python callback across 16 worker processes one document at a time, and sweeps the entire table a second time to drop rejected rows.${pack} The kit's clock covers everything from tokenizer load to the final write.`;
 }
 
 export const cpuInShortCorrectness =
-  "The output is byte-identical: the same content hash in every launch of both sides.";
+  "Output is byte-identical: the exact same content hash across every launch on both sides.";
 
 export const spanWorkers = (kind: "tokenization" | "data-processing"): Change => ({
   what: "Span workers write Arrow instead of a dataset map",
   why:
     kind === "data-processing"
-      ? "On the base, the per-document map is about three quarters of the bake and the filter pass another eighth. Each of the 16 map workers unpickles the tokenizer, calls it once per document, and writes a cache shard that datasets then reads back and concatenates."
-      : "On the base, the per-document map is about three quarters of the clock and the filter pass another sixth. Each of the 16 map workers unpickles the tokenizer, calls it once per document, and writes a cache shard that datasets then reads back and concatenates.",
-  how: "The text column is read once as Arrow and cut into 32 spans of about equal UTF-8 bytes, twice the worker count, so a worker that finishes an easier span picks up another rather than idling at a barrier. Forked workers inherit the tokenizer instead of unpickling it, encode 4,096 documents per call, drop rejected documents inline, and stream each span to its own Arrow file. The parent memory-maps the files back in deterministic order via a trailing manifest, keeping output and cache keys independent of worker count; a worker that dies raises instead of hanging.",
+      ? "Stock Halo burns roughly three-quarters of the bake in the per-document map and another eighth in the filter pass. All 16 workers unpickle the tokenizer, invoke it one document at a time, and flush separate cache shards that `datasets` later reads back and concatenates."
+      : "Stock Halo burns roughly three-quarters of the clock in the per-document map and another sixth in the filter pass. All 16 workers unpickle the tokenizer, invoke it one document at a time, and flush separate cache shards that `datasets` later reads back and concatenates.",
+  how: "We read the text column once as Arrow and slice it into 32 byte-balanced UTF-8 spans (twice the worker count), so fast workers pull extra spans instead of idling at a straggler barrier. Forked workers inherit the loaded tokenizer without unpickling, encode 4,096 documents per call, drop rejected documents inline, and stream each span to its own Arrow file. The parent memory-maps spans back in deterministic order via a trailing manifest — keeping output and cache keys invariant to worker count — and surfaces dead workers immediately instead of hanging.",
   numerics:
-    "None. Rows return in their original order and rejected documents follow the same rule, so the separate filter pass has nothing left to do and is skipped.",
+    "None. Rows preserve original order and follow identical rejection rules, leaving the separate filter pass with nothing to do.",
 });
 
 export const bulkEncoder: Change = {
   what: "gigatoken's bulk encoder behind the hf backend",
-  why: "Even batched, the Hugging Face tokenizer returns Python lists of ints that are then converted to Arrow, a per-token cost across the 88 to 105 million tokens a row produces.",
-  how: "Each 4,096-document batch is encoded in one call to gigatoken, a Rust batch tokenizer built from the same tokenizer.json, single-threaded inside each worker, writing token IDs straight into numpy arrays behind Halo's pinned hf backend. A background thread initializes the Rust handle in parallel with Hugging Face tokenizer and Parquet loading, hiding handle-construction latency.",
+  why: "Even when batched, Hugging Face's tokenizer materializes Python lists of `int`s only to copy them into Arrow — paying a per-token Python tax across the 88 to 105 million tokens a row produces.",
+  how: "Each 4,096-document batch encodes in one call to `gigatoken`, a Rust batch tokenizer built from the same `tokenizer.json`, running single-threaded inside each worker and writing token IDs straight into NumPy arrays behind Halo's pinned `hf` backend. A background thread constructs the Rust handle in parallel with Hugging Face tokenizer and Parquet loading to hide startup latency.",
   numerics:
-    "Fails closed. At load, gigatoken must reproduce the Hugging Face IDs on a probe set of awkward strings and every special token, or it is not used. On every batch, 8 evenly spaced documents plus the first and last are re-encoded by the Hugging Face tokenizer; one mismatch turns gigatoken off for the rest of the run.",
+    "Fails closed at load and on every batch. At startup, `gigatoken` must match Hugging Face IDs on an adversarial probe set plus every special token or it stays disabled. During encoding, 8 evenly spaced documents plus the first and last of every batch are cross-checked against Hugging Face; a single mismatch disables `gigatoken` for the rest of the run.",
 };
 
 export const chunkDictionary: Change = {
   what: "A chunk dictionary as the fallback encoder",
-  how: "When gigatoken is missing or refused, each document is cut at points where the tokenizer provably starts a new pre-token: after a space that follows a printable character, and at a letter or digit after a newline, unless some vocabulary token spans that boundary. Each distinct chunk in a batch, about 8% of all chunks, is encoded once in a single call, and the ids are gathered back per document. A tokenizer whose pre-tokenizer is not on an allow-list, or that fails a probe set, does not get the dictionary.",
+  how: "When `gigatoken` is unavailable or rejected by probes, each document splits at guaranteed pre-token boundaries (after a space following a printable character, and at an alphanumeric after a newline, unless a vocab entry spans that boundary). Distinct chunks — roughly 8% of all chunks in a batch — encode once in a single call and scatter back per document. Tokenizers outside an allow-listed pre-tokenizer family, or failing load-time probes, skip the dictionary automatically.",
   numerics:
-    "The same ids as the plain encoder: checked by a probe set when the tokenizer loads, and in tests on every track's tokenizer.",
+    "Bit-identical IDs to the plain encoder: verified by load-time probes and unit tests across every track's tokenizer.",
   effect:
-    "Not used in the measured runs, because gigatoken was installed and passed its checks. Measured on its own earlier, it took Nemotron's tokenization row to 3.72x.",
+    "Not triggered in the final measured runs because `gigatoken` was installed and passed every check. Measured standalone earlier, it lifted Nemotron's tokenization row to 3.72x.",
 };
 
 export const loads: Change = {
   what: "Loads overlapped and done once",
-  why: "The kit's clock includes the tokenizer load and the sample read, and the base runs them one after the other, with the sample going through datasets' cache.",
-  how: "A lone local parquet is read straight into Arrow, with no cache file written and read back. The tokenizer and the input load on two threads at once. The tokenizer is memoized per process, so the kit's second load after the clock costs nothing.",
-  numerics: "None: the same table and the same tokenizer.",
+  why: "The kit's clock includes tokenizer loading and Parquet reading, which stock Halo executes serially while copying the sample through `datasets`' cache.",
+  how: "A lone local Parquet reads straight into Arrow with zero cache-shard round-trip, overlapping on two threads with tokenizer loading. Process-level memoization makes the kit's post-clock second tokenizer load free.",
+  numerics: "None: identical table and identical tokenizer.",
 };
 
 export const packInWorkers: Change = {
   what: "Packing in the same forked workers",
-  why: "The base packs through another dataset map, one 1,000-row unit per call, and saves through datasets.",
-  how: "The token rows are cut into whole 1,000-row units, and forked workers pack each unit with the same best-fit-decreasing code and write it straight to Arrow. Because units never split across workers, the packed rows match a single-process pack at any worker count.",
+  why: "Stock Halo packs via a second `dataset.map` (one 1,000-row unit per call) and writes through `datasets`.",
+  how: "Tokenized rows divide into whole 1,000-row units; forked workers run the exact same best-fit-decreasing packer per unit and stream straight to Arrow. Because units never split across workers, packed output matches a single-process pack at any worker count.",
   numerics:
-    "None: the packed dataset's content hash is the same on both sides, 100,000 documents in, the same packed rows out.",
+    "None: identical packed dataset content hash on both sides — 100,000 documents in, identical packed rows out.",
 };
 
 /** Start-up, tokenization and the rest of a data-processing bake, from the kit's stage clock. */
@@ -176,11 +176,11 @@ export const cpuGlossary = [
 ];
 
 export const cpuDropped = [
-  "Tokenizing and packing fused into one pass inside the span workers. It was faster locally (4.92 s to 3.96 s) but measured 2.03x on Mistral's data-processing row against 2.08x for the separate passes on the same base, so the passes stay separate.",
-  "Letting the Rust tokenizer use its own thread pool inside forked workers. A forked child inherits the pool without its threads, and a batched encode on it never returns; workers now set TOKENIZERS_PARALLELISM=false and encode on their own thread.",
-  "multiprocessing.Pool for the span workers. A killed worker left the parent waiting forever; ProcessPoolExecutor reports a broken pool, and the bake raises.",
-  "The first version of the bulk-encoder check was not a gate: a span whose first batch was blank marked gigatoken as verified, and only 16 documents and 8 special tokens were ever compared. Review caught it before any official run; the check now fails closed as described above.",
+  "Fusing tokenization and packing into a single span-worker pass: faster locally (4.92 s → 3.96 s), yet measured 2.03x on Mistral's data-processing row vs. 2.08x for separate passes on the same base, so the stages stay decoupled.",
+  "Leaving the Rust tokenizer's internal thread pool active inside forked workers: `fork()` inherits pool state without its threads, deadlocking batched encodes permanently. Workers now force `TOKENIZERS_PARALLELISM=false` and run single-threaded.",
+  "`multiprocessing.Pool` for span workers: a crashed worker hung the parent indefinitely; `ProcessPoolExecutor` surfaces broken pools immediately and fails the bake loudly.",
+  "A non-gating first draft of the bulk-encoder check: a span starting with a blank batch mistakenly marked `gigatoken` verified, and only 16 documents plus 8 special tokens were checked. Code review caught both bugs before any official run; verification now fails closed as described above.",
 ];
 
 export const cpuHistoryCaption =
-  "Measured on 16 pinned CPUs with three repeats per side. The kit changed on December 2: its clock now includes the tokenizer load and the sample read, and the base moved from e4048dd7 to f08583f6. Rows before that change ran against the old clock, which left the loads out, so their speedups are higher and not comparable with the final one. Hosts also differ between rows, which moves the ratio by up to 2x.";
+  "Measured on 16 pinned CPUs with three repeats per side. On December 2 the kit expanded its clock to include tokenizer and sample loads and moved the base from `e4048dd7` to `f08583f6`. Earlier rows excluded loads, so their speedups sit on a different clock and are not comparable with the final ratio. Host hardware also shifts between rows, moving ratios by up to 2x.";

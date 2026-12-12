@@ -253,7 +253,7 @@ export function AmdahlRunCalculator({ entry }: { entry: OptEntry }) {
           </div>
         </div>
 
-        <div className="space-y-2.5 rounded-lg border border-border bg-card p-3.5 sm:p-4">
+        <div className="space-y-2.5 rounded-[10px] border border-border bg-card shadow-[var(--hl)] p-3.5 sm:p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor={`amdahl-slider-${entry.slug}`} className="text-xs font-medium text-ink">
               Training run length
@@ -330,7 +330,7 @@ export function AmdahlRunCalculator({ entry }: { entry: OptEntry }) {
 
       {/* Output KPI Cards */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-live="polite">
-        <div className="min-w-0 rounded-lg border border-yellow/40 bg-yellow-dim/55 p-3">
+        <div className="min-w-0 rounded-[10px] border border-yellow/45 bg-yellow-dim/60 p-3 shadow-[var(--hl),0_0_24px_-12px_var(--yellow)]">
           <div className="font-mono text-2xs text-ink-2">Effective speedup</div>
           <div className="num mt-1 font-mono text-lg font-bold tracking-tight text-yellow">
             {formatSpeedup(effectiveSpeedup)}
@@ -340,7 +340,7 @@ export function AmdahlRunCalculator({ entry }: { entry: OptEntry }) {
           </div>
         </div>
 
-        <div className="min-w-0 rounded-lg border border-border bg-card p-3">
+        <div className="min-w-0 rounded-[10px] border border-border bg-card shadow-[var(--hl)] p-3">
           <div className="font-mono text-2xs text-ink-2">Wall-clock saved</div>
           <div className="num mt-1 font-mono text-lg font-semibold tracking-tight text-ink">
             {savedSec >= 0 ? `−${formatDuration(savedSec)}` : `+${formatDuration(-savedSec)}`}
@@ -351,7 +351,7 @@ export function AmdahlRunCalculator({ entry }: { entry: OptEntry }) {
           </div>
         </div>
 
-        <div className="min-w-0 rounded-lg border border-border bg-card p-3">
+        <div className="min-w-0 rounded-[10px] border border-border bg-card shadow-[var(--hl)] p-3">
           <div className="font-mono text-2xs text-ink-2">Base total time</div>
           <div className="num mt-1 font-mono text-lg font-semibold tracking-tight text-ink-2">
             {formatDuration(baseTotalSec)}
@@ -361,7 +361,7 @@ export function AmdahlRunCalculator({ entry }: { entry: OptEntry }) {
           </div>
         </div>
 
-        <div className="min-w-0 rounded-lg border border-border bg-card p-3">
+        <div className="min-w-0 rounded-[10px] border border-border bg-card shadow-[var(--hl)] p-3">
           <div className="font-mono text-2xs text-ink-2">Ours total time</div>
           <div className="num mt-1 font-mono text-lg font-semibold tracking-tight text-ink">
             {formatDuration(oursTotalSec)}
@@ -652,7 +652,7 @@ export function CpuStageExplorer({ entry }: { entry: OptEntry }) {
 
       {/* Selected Stage Mechanism Inspector */}
       <div
-        className="rounded-lg border border-border bg-card p-3.5 sm:p-4"
+        className="rounded-[10px] border border-border bg-card shadow-[var(--hl)] p-3.5 sm:p-4"
         style={{ boxShadow: "inset 3px 0 0 var(--yellow)" }}
         aria-live="polite"
       >
@@ -850,7 +850,7 @@ export function HaloCommandBuilder({ entry }: { entry: OptEntry }) {
   const activePointObj = pointOptions.find((p) => p.cli === selectedPoint);
 
   return (
-    <div className="my-5 min-w-0 rounded-[10px] border border-border bg-surface p-4 sm:p-5">
+    <div className="panel my-5 min-w-0 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-ink sm:text-sm">
           <Terminal className="h-4 w-4 text-yellow" aria-hidden="true" />

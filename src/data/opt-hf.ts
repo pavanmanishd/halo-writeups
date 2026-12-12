@@ -113,8 +113,8 @@ export const optHf: OptEntry = {
   slug: "opt-hf",
   track: "optimization",
   plainWords: [
-    "This entry speeds up reinforcement-learning fine-tuning of Qwen3-4B from answers that were already generated and scored. Each step reads 6,144 tokens of text, computes how to nudge the model, and updates its 4 billion weights.",
-    "On the base code, the GPU spent most of each step waiting on the host: starting thousands of tiny operations one at a time, running attention separately on each example in a batch, and throwing away intermediate work to save memory the card never ran short of. Removing those bottlenecks makes 100 training steps run more than three times faster and finishes an entire launch 1.84 times sooner.",
+    "Offline GRPO fine-tunes Qwen3-4B on completions that were already generated and scored ahead of time. Because no generation sits in the loop, every step is pure forward, backward, and optimizer math across 6,144-token rollouts.",
+    "On stock Halo, a 141 GB H200 spent most of each step waiting on Python: launching thousands of tiny kernels one by one at batch 1, running eight separate padded attention calls at batch 8, and discarding every layer's activations to save memory the GPU was never close to filling. Removing those four layers of overhead triples training step throughput (3.10x), trims 16–21 s off cold start-up, and finishes a full 100-step launch 1.84x sooner.",
   ],
   title: "Qwen3-4B offline GRPO: steps 3.10x faster, start-up 16-21 s shorter",
   model: "Qwen/Qwen3-4B-Instruct-2507",
@@ -122,8 +122,8 @@ export const optHf: OptEntry = {
   category: "other",
   hardware: "1× H200",
   abstract: [
-    "Offline GRPO trains on pre-scored 6,144-token rollouts, so a step is purely forward, backward, and optimizer work. On one H200, host overhead dominates batch 1 (234 ms/step eager) while batch 8 pays for eight separate padded SDPA calls, per-tensor AdamW launches across 398 parameters, a separate fp32 gradient-clip pass, and full activation checkpointing across all 36 decoder layers even though full activations fit comfortably in 141 GB. Cold start-up adds 58–59 s per launch — more than twice the time spent on 100 batch-1 steps.",
-    "Across both points, training throughput rises 3.10x (exact geometric mean 3.0984x: 3.40x at batch 1, 2.82x at batch 8) and start-up drops 16–21 s (whole launch 1.65x at batch 1, 2.04x at batch 8, 1.84x geometric mean), with every kit check passing on every repeat. Every fast path is env-gated, fails closed with a logged reason on unsupported layouts, and keeps shared pieces (coordinated_map, grouped AdamWBF16, deferred gradient clip, lazy imports) modular for other single-GPU Hopper runs.",
+    "Offline GRPO trains on pre-scored 6,144-token rollouts with no generation phase to hide behind — every millisecond is forward, backward, optimizer, or launch tax. On one H200, stock Halo hits four distinct walls: batch 1 is host launch-bound at 234 ms/step eager; batch 8 runs eight separate padded SDPA calls, per-tensor AdamW across 398 parameters, and a second fp32 gradient-clip pass; both points recompute all 36 decoder layers despite 141 GB of H200 VRAM; and cold start-up burns 58–59 s per launch — more than double the time spent on 100 batch-1 steps.",
+    "We attack all four layers cleanly: packed FlashAttention 3 varlen micro-batches at batch 8, static-varlen CUDA graphs for batch 1, data-planned uncheckpointing paired with Hopper grouped `AdamWBF16` and fused clipping, and a 16–21 s cold-start diet. Training throughput jumps 3.10x (3.0984x geometric mean: 3.40x at batch 1, 2.82x at batch 8), whole launches finish 1.84x faster (1.65x batch 1, 2.04x batch 8), and every kit check passes on every repeat. Each fast path is env-gated, fails closed with a logged reason on unsupported layouts, and keeps shared components (`coordinated_map`, grouped `AdamWBF16`, deferred gradient clip, lazy imports) reusable across single-GPU Hopper runs.",
   ],
   setup: [
     { label: "Machine", value: "One NVIDIA H200 (141 GB), Modal" },
@@ -155,7 +155,7 @@ export const optHf: OptEntry = {
     },
   ],
   summary:
-    "Batch 1 was host launch-bound (234 ms/step), batch 8 ran eight padded attention calls, and both recomputed all 36 layers despite abundant H200 VRAM. A FlashAttention 3 CUDA graph for batch 1, packed varlen attention for batch 8, data-driven checkpoint planning, and start-up fixes lift steps 3.10x and whole launches 1.84x.",
+    "Four layers of waste throttled Qwen3-4B offline GRPO on an H200: 234 ms launch-bound batch-1 steps, eight padded SDPA calls at batch 8, full 36-layer recomputation despite 141 GB of VRAM, and ~58 s of cold start-up. Packed FlashAttention 3 varlen micro-batches, static-varlen batch-1 CUDA graphs, data-planned uncheckpointing, and a 16–21 s start-up diet push steps 3.10x faster and whole launches 1.84x faster.",
   kpis: [
     {
       value: "3.10x",
@@ -179,9 +179,9 @@ export const optHf: OptEntry = {
     },
   ],
   inShort: [
-    "Batch 1 replays the full forward and backward from a single FlashAttention 3 CUDA graph, cutting step time from 234 ms to 69 ms (3.40x).",
-    "Batch 8 packs all 8 rows into one variable-length FlashAttention 3 call, groups Hopper AdamW with fused gradient clipping, and drops all 36 unnecessary layer checkpoints (2.82x).",
-    "Start-up drops 16–21 s by skipping post-CUDA fork pools, batching rollout tokenization, skipping an unused eval split, and deferring imports; every kit check passes on every repeat (1.84x end to end).",
+    "At batch 1, static-varlen markers let FlashAttention 3 run inside a captured forward+backward CUDA graph — collapsing a host-starved 234 ms step to 69 ms (3.40x).",
+    "At batch 8, all 8 rows pack into a single unpadded FlashAttention 3 varlen call while Hopper grouped `AdamWBF16`, fused clipping, and data-planned uncheckpointing drop all 36 unnecessary layer checkpoints (2.82x).",
+    "A 16–21 s cold-start diet kills post-CUDA fork pools, batches rollout tokenization, skips the unused eval split, and defers optional imports (1.84x end to end, every kit check green).",
   ],
   glossary: [
     {
@@ -290,89 +290,88 @@ export const optHf: OptEntry = {
   changes: [
     {
       what: "One varlen attention call per packed micro-batch",
-      why: "At batch 8 the base runs attention once per row, each row padded to its own length, so eight small kernels do the work of one.",
-      how: "packed_rows.py concatenates the micro-batch's rows into one sequence and passes their boundaries as cu_seqlens to a single variable-length FlashAttention 3 call, forward and backward. Block-diagonal attention isolates every row at its cu_seqlens boundary, and zero padding tokens enter attention.",
+      why: "At batch 8, stock Halo dispatches attention separately for each of the eight rows — padding each row individually so eight small kernels do the work of one.",
+      how: "`packed_rows.py` packs the micro-batch end to end into one unpadded sequence and hands its boundaries as `cu_seqlens` to a single variable-length FlashAttention 3 call, forward and backward. Block-diagonal masking isolates every row cleanly at its `cu_seqlens` boundary with zero padding entering attention.",
       numerics:
-        "FlashAttention 3's varlen backward is deterministic under the run's FLASH_ATTENTION_DETERMINISTIC switch, which the branch reads instead of forcing. An earlier packed version on SDPA failed loss_mean at batch 8 on run-to-run scatter; on FlashAttention 3 every repeat passes.",
+        "FlashAttention 3's varlen backward honors the run's `FLASH_ATTENTION_DETERMINISTIC` switch instead of overriding it. An earlier packed SDPA attempt failed `loss_mean` at batch 8 from backward scatter; on FlashAttention 3 every repeat passes.",
       effect:
-        "Batch 8 went from 1.134x with packed SDPA to 2.060x with one FlashAttention 3 varlen call (Dec 3).",
+        "Batch 8 jumped from 1.134x (packed SDPA) to 2.060x with a single FlashAttention 3 varlen call (Dec 3).",
     },
     {
       what: "The batch-1 step replayed from a CUDA graph",
       flag: "HALO_ROW_STEP_GRAPHS=0 turns it off",
-      why: "At batch 1 a step is one 6,144-token row, small enough that kernel launches, not arithmetic, set the pace.",
-      how: "row_graphs.py right-pads each row to a multiple of 128 tokens and captures one forward+backward CUDA graph on the first encounter of each bucketed length. Later steps copy the row into the graph's static input buffers and replay it. A row whose length no captured graph covers runs the eager step.",
+      why: "One 6,144-token row at batch 1 is small enough that Python dispatch latency — not Hopper math — dictates the 234 ms step time.",
+      how: "`row_graphs.py` right-pads each row to a 128-token bucket and captures one full forward+backward CUDA graph on the first step at that bucketed length. Subsequent steps copy the row into static input buffers and replay the entire graph in one launch; out-of-bucket lengths fall back cleanly to eager execution.",
       numerics:
-        "Padding is masked out of the loss. A GPU test runs 12 steps both ways and finds equal loss and gradient norm.",
+        "Padding positions are masked out of the loss. A dedicated GPU test runs 12 steps both ways and verifies identical loss and gradient norm.",
       effect:
-        "In the GPU test a replayed step takes 40 ms against 250 ms eager. Batch 1 went from 1.091x to 2.554x over the base (Dec 4).",
+        "Replayed forward+backward drops from 250 ms eager to 40 ms in GPU tests; batch 1 surged from 1.091x to 2.554x over base (Dec 4).",
     },
     {
       what: "Grouped AdamW launch on Hopper",
-      why: "The optimizer updates 398 tensors. Launched one tensor at a time, the update costs more in launches than in arithmetic at this model size.",
-      how: "adamw_bf16.py takes its multi-tensor launch on sm_90 as well, and keeps its launch tables between steps instead of rebuilding them each step.",
+      why: "Updating 398 tensors one kernel launch at a time burns more time in CPU dispatch than in actual arithmetic on a 4B model.",
+      how: "`adamw_bf16.py` enables its multi-tensor grouped launch on `sm_90` and caches launch pointer tables across steps instead of rebuilding them every iteration.",
       numerics:
-        "None: a GPU test checks the grouped update against the per-tensor update bit for bit over several steps.",
+        "None: a GPU test verifies bit-for-bit equality against the per-tensor update across multiple steps.",
     },
     {
       what: "Gradient clip applied inside the optimizer",
-      why: "The base clips in fp32 in its own pass, reading every gradient one more time before the optimizer reads it again.",
-      how: "grad_clipping.py computes the global norm and hands the clip factor to the optimizer, which applies it as a scale in the pass where it already reads each gradient.",
-      numerics: "The same clip factor, applied in a different pass.",
-      effect: "With the RNG skip below: 1.523x → 1.583x over the row (Dec 4).",
+      why: "Stock Halo runs fp32 gradient clipping in a separate pass, streaming every gradient tensor out of HBM twice before updating a single weight.",
+      how: "`grad_clipping.py` computes the global norm and hands the scalar clip factor directly to the optimizer, applying it inline during the pass that already reads each gradient.",
+      numerics: "Exact same clip factor, folded into the optimizer read pass.",
+      effect: "Combined with the RNG skip below: 1.523x → 1.583x across the row (Dec 4).",
     },
     {
       what: "No checkpoint RNG-state save where nothing is random",
-      why: "Gradient checkpointing saves and restores the RNG state around every checkpointed layer so dropout can replay its mask; this row draws no random number in the forward.",
-      how: "gradient_checkpointing.py inspects the wrapped model once for active stochastic layers (e.g., dropout > 0); when none are active, it skips checkpoint RNG save/restore.",
+      why: "Gradient checkpointing stashes and restores CUDA RNG state around every checkpointed layer to replay dropout masks — even when dropout is zero and no random number is drawn.",
+      how: "`gradient_checkpointing.py` inspects the wrapped model once for active stochastic layers (such as `dropout > 0`); finding none, it skips checkpoint RNG save/restore completely.",
       numerics: "None.",
     },
     {
       what: "Checkpointing planned from the data",
       flag: "HALO_OFFLINE_GC_PLAN=0 keeps the config's policy",
-      why: "The row's config checkpoints all 36 layers, so every backward reruns the forward. Even under the planner's conservative 8 B/param fp32 optimizer-moment budget (~45 GiB budgeted static on a 141 GB H200; actual AdamWBF16 static usage is lower, with batch-1 total peak measuring 30.1 GiB), full activations for the widest micro-batch fit without recomputation.",
-      how: "checkpoint_plan.py finds the longest micro-batch the dataset can form, runs one probe forward with every layer plain to measure activation bytes per token, and picks the sparsest policy whose predicted peak fits the free memory with a 1.25x margin. Trainer.train switches checkpointing on for every layer when it starts, so the plan lands at the first training step. Here the plan is no checkpointing at either point: a predicted 52.6 GiB peak at batch 1 and 97.9 GiB at batch 8 against a 118 GiB budget; measured peaks are 30.1 and 45.9 GiB.",
+      why: "The stock config checkpoints all 36 layers, running every forward twice on a 141 GB H200 that never comes close to running out of memory. Even under the planner's conservative 8 B/param fp32 optimizer-moment budget (~45 GiB static; actual `AdamWBF16` usage is lower, with batch-1 total peak at 30.1 GiB), full activations fit with room to spare.",
+      how: "`checkpoint_plan.py` scans the dataset for the widest micro-batch, runs a single uncheckpointed probe forward to measure exact activation bytes per token, and picks the sparsest checkpoint schedule whose predicted peak clears free VRAM with a 1.25x safety margin. Because `Trainer.train` resets checkpointing on startup, the plan installs at step 1. Here it uncheckpoints all 36 layers at both points (predicted 52.6 GiB batch 1 and 97.9 GiB batch 8 vs. 118 GiB budget; actual peaks 30.1 and 45.9 GiB).",
       numerics:
-        "None: recomputation reruns the same forward, and the run draws no random number in it.",
+        "None: recomputation reproduces the same forward, and this row draws no random numbers.",
       effect:
-        "In single probe launches: 11.75 → 13.0 samples/s at batch 1 and 23.5 → 32.1 at batch 8. Peak memory at batch 8 rises from 31.6 to 45.9 GiB.",
+        "Single probe launches jump 11.75 → 13.0 samples/s at batch 1 and 23.5 → 32.1 at batch 8, trading idle VRAM (31.6 → 45.9 GiB peak) directly for throughput.",
     },
     {
       what: "FlashAttention 3 inside the batch-1 graph",
       flag: "HALO_ROW_STEP_FLASH=0 keeps the SDPA graph",
-      why: "The replayed row ran SDPA's cutlass kernel, about 7 ms of a 64 ms step. FlashAttention 3 is faster on Hopper, but transformers decides at each call whether a batch is packed by reading the sequence layout from the host, which a CUDA graph cannot capture.",
-      how: "segment_markers.py builds a static varlen set for each captured length before the capture, cu_seq_lens [0, L] and max_length L as Python ints, and the row step passes it to every attention call, so FlashAttention never asks the host. A row that runs chunked log-probs keeps the eager step.",
+      why: "Our first batch-1 CUDA graph ran SDPA's CUTLASS kernel (~7 ms of a 64 ms step). FlashAttention 3 is faster on Hopper, but `transformers` checks sequence packing on the host during every attention call — a host sync that immediately breaks CUDA-graph capture.",
+      how: "`segment_markers.py` constructs static varlen metadata (`cu_seq_lens = [0, L]` and `max_length = L` as Python ints) before capture and passes it into every attention call, so FlashAttention 3 never queries the host. Rows using chunked log-probs remain on the eager path.",
       numerics:
-        "A different attention kernel, so not bit-identical. A GPU test runs the flash and SDPA graphs side by side and matches step-1 loss and gradient norm within 0.1% and mean loss within 5e-3; on the row, step-1 loss is 0.8730 vs. 0.8722 (+0.09%) and gradient norm is 3.31 vs. 3.33.",
-      effect:
-        "In its own pair of single launches with checkpointing off, batch 1 went from 12.9 to 14.6 samples/s.",
+        "Different attention kernel, so not bit-identical. Side-by-side GPU tests match step-1 loss and gradient norm within 0.1% and mean loss within 5e-3; on the official row, step-1 loss is 0.8730 vs. 0.8722 (+0.09%) and gradient norm is 3.31 vs. 3.33.",
+      effect: "With checkpointing off, single-launch batch 1 climbs from 12.9 to 14.6 samples/s.",
     },
     {
       what: "No eval split when nothing evaluates",
-      why: "The script rendered, tokenized and expanded the eval split, and built a generation dataset from it, on a run whose eval strategy is no.",
-      how: "offline.py prepares the eval split only when the run evaluates or scores a run-start KL reference, and logs that it skipped it.",
-      numerics: "None: the training split is the same.",
+      why: "Even with evaluation disabled (`eval_strategy=no`), stock Halo rendered, tokenized, expanded, and built a generation dataset for the eval split on every cold launch.",
+      how: "`offline.py` builds the eval split only when evaluation or a run-start KL reference is actually active, logging the skip explicitly.",
+      numerics: "None: the training split is untouched.",
     },
     {
       what: "No worker pool forked under a CUDA context",
-      why: "Each dataset map inside the launch forked a worker pool after the process held a CUDA context. The fork copies the context's page tables into every worker: 1-4 s per map, whatever its size.",
-      how: "coordinated_map.py runs a map in the process once CUDA is initialized, and before that sizes the pool by rows, 512 rows per worker, so small maps stay in the process too.",
-      numerics: "None: the same function runs over the same rows.",
+      why: "Forking a Python worker pool after CUDA initialization duplicates the CUDA context's page tables into every child process — burning 1–4 s per dataset map regardless of how tiny the split is.",
+      how: "`coordinated_map.py` executes dataset maps in-process once CUDA is live, and sizes pre-CUDA pools at 512 rows per worker so small maps never pay fork overhead either.",
+      numerics: "None: identical map function over identical rows.",
       effect:
-        "With the batched tokenizer below, start-up at batch 8 went from 39.7 to 35.8 s on Hugging Face Jobs (Dec 9).",
+        "Combined with batched tokenization below, batch-8 start-up dropped from 39.7 to 35.8 s on Hugging Face Jobs (Dec 9).",
     },
     {
       what: "One batched tokenizer call per split",
-      why: "Prompts and completions were tokenized row by row, in Python.",
-      how: "prompt_completion.py and group_rows.py tokenize all prompts and all completions of a split in one call, on the fast tokenizer's own threads.",
-      numerics: "None: the same tokenizer produces the same ids.",
+      why: "Rollout prompts and completions were tokenized one row at a time from Python.",
+      how: "`prompt_completion.py` and `group_rows.py` pass every prompt and completion in a split through one batched tokenizer call, letting the fast tokenizer parallelize internally.",
+      numerics: "None: identical tokenizer, identical token IDs.",
     },
     {
       what: "Imports only on the path that uses them",
-      why: "The GRPO entry point imported every reporting backend and model-family module at start, used or not.",
-      how: "The training scripts import the reporting backends, Liger's model registry, the context-parallel family modules, bitsandbytes' converter and the S3 client only on the path that uses them. A CPU test holds them out of the import graph.",
+      why: "Launching GRPO eagerly imported every reporting backend, model-family module, and optional converter regardless of config.",
+      how: "Entrypoint scripts defer reporting backends, Liger's model registry, context-parallel modules, `bitsandbytes`' converter, and the S3 client until the active branch calls them, guarded by a CPU regression test on the import graph.",
       numerics: "None.",
-      effect: "Imports 21.5 → 18.4 s in the Halo image.",
+      effect: "Cold imports drop 21.5 → 18.4 s inside the Halo image.",
     },
   ],
   anatomy: [
@@ -469,13 +468,13 @@ export const optHf: OptEntry = {
   numericsNote:
     "The GRPO loss is a policy-gradient objective, so it sits near zero and changes sign from step to step; compare the gap with the base's own spread in the last column. Every kit check (finite_loss, batch_digests, step1_loss, loss_mean) passed on every repeat, and batch_digests shows both sides trained on the same batches.",
   headroom: [
-    "Start-up is still 36–43 s, 58–86% of a 100-step launch. The checkpointing probe, CUDA-graph capture, and dataset maps could move to a cached artifact keyed to the data and checkout.",
-    "Imports still take 23–26 s on this image, mostly torch, transformers, and TRL (which pulls wandb on its own import path).",
-    "Batch 8 runs one varlen attention call per micro-batch but still launches eager kernels around it; fusing surrounding norm/projection chains would trim the remaining gap to tensor-core utilization.",
+    "Cold start-up still eats 36–43 s — 58–86% of a 100-step launch. Persisting the checkpoint probe, CUDA-graph cache, and prepared dataset maps keyed to the input hash would cut repeat-launch latency further.",
+    "Python imports alone still claim 23–26 s on this image, dominated by `torch`, `transformers`, and TRL (which eagerly drags `wandb` onto its import path).",
+    "Batch 8 runs one unpadded varlen attention call per micro-batch yet still dispatches eager kernels around it; fusing adjacent norm and projection chains would tighten the remaining gap to tensor-core utilization.",
   ],
   dropped: [
-    "Packed micro-batch CUDA graph buckets at batch 8: built and measured on H200, where 4B batch-8 steps are already compute-heavy — it delivered zero speedup while adding ~9 s of graph capture time.",
-    "Packed micro-batch SDPA attention: only reached 1.134x at batch 8 and failed the kit's loss_mean check due to run-to-run backward scatter; replaced with FlashAttention 3 varlen (2.060x at that stage, passing every repeat).",
+    "Packed micro-batch CUDA graph buckets at batch 8: implemented and benchmarked on H200, where 4B batch-8 steps are already compute-bound — zero step speedup for ~9 s of extra graph-capture time.",
+    "Packed micro-batch SDPA attention: stalled at 1.134x on batch 8 and tripped `loss_mean` on backward run-to-run scatter; replaced by FlashAttention 3 varlen (2.060x at that stage, passing every repeat).",
   ],
   differences: [
     "Each fast path refuses the layouts it cannot handle and logs why, so a run that hits one trains the base way and says so. The flash row graph runs a different attention kernel at batch 1, so that point is not bit-identical to the base.",

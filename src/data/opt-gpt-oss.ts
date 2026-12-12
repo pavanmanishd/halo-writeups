@@ -21,18 +21,18 @@ export const optGptOss: OptEntry = {
   slug: "opt-gpt-oss",
   track: "optimization",
   plainWords: [
-    "Before a model trains, its text has to be read from disk, turned into tokens, packed into 4,096-token training rows, and saved back to disk. This row times all four steps on 16 CPUs over 100,000 web documents using gpt-oss-20b's tokenizer.",
-    "The base code fed documents to the tokenizer one at a time inside a dataset map, made a second full pass to filter them, and packed them in a third. We split the text into 32 slices that 16 worker processes encode in 4,096-document batches through a Rust encoder, pack in place, and stream directly to disk. The output is byte-identical and runs 8.70 times faster.",
+    "Training a 20B model starts long before the first GPU kernel: raw text has to be read from disk, tokenized into integer IDs, packed into 4,096-token training rows, and saved back out. This row times that complete four-stage pipeline on 16 CPUs over 100,000 web documents using gpt-oss-20b's tokenizer.",
+    "Stock Halo was not short on parallelism — it kept almost 12 of 16 CPUs busy — yet still burned 49.93 s because every worker chewed through documents one by one in Python, then repeated full passes to filter and pack them. Slicing the corpus into 32 byte-balanced spans for 16 forked workers backed by a fail-closed Rust batch encoder cuts the bake 8.70x to 5.74 s, drops CPU work from 592 to 22.4 CPU-seconds, and writes the exact same packed rows.",
   ],
   abstract: [
     cpuBaseAbstract("data-processing"),
-    "On gpt-oss-20b's tokenizer, the base bake takes 49.93 s (592 CPU-seconds, ~11.9 busy CPUs): 4.73 s loading, 36.59 s in the per-document map, 6.72 s in the filter pass, 1.48 s packing, and 0.40 s writing — proving the bottleneck is per-document Python overhead rather than under-parallelism.",
-    "opt-gpt-oss, opt-gemma, and opt-nemotron share one modular halo/data span-worker + gigatoken implementation (measured independently per tokenizer). On gpt-oss-20b, the bake drops to 5.74 s and 22.4 CPU-seconds (8.70x faster, whole launch 70.7 → 26.7 s, 2.65x), leaving overlapped loads (2.79 s, 49% of the bake) and pure-Python packing (1.22 s) as the residual floor, while writing the exact same 21,652 packed rows (88,351,955 tokens).",
+    "On `gpt-oss-20b`'s tokenizer, stock Halo burns 49.93 s and 592 CPU-seconds (~11.9 busy CPUs on average): 4.73 s loading, 36.59 s in the per-document map, 6.72 s filtering, 1.48 s packing, and 0.40 s writing. Keeping 12 cores hot just to produce 2,002.9 rows/s proves the culprit is per-document Python dispatch and cache-shard churn, not idle cores.",
+    "`opt-gpt-oss`, `opt-gemma`, and `opt-nemotron` share one modular `halo/data` span-worker + `gigatoken` codebase, benchmarked independently per tokenizer. On `gpt-oss-20b`, full read-tokenize-pack-write preparation drops from 49.93 s to 5.74 s and from 592 to 22.4 CPU-seconds (8.70x faster; whole launch 70.7 → 26.7 s, 2.65x), emitting the exact same 21,652 packed rows (88,351,955 tokens). With tokenize + filter crushed 29.3x (43.31 → 1.48 s), overlapped loads (2.79 s, 49% of the bake) and pure-Python BFD packing (1.22 s) now define the floor.",
   ],
   inShort: [
-    "The base spent 43.3 of its 49.9 s (87%) in a 16-worker per-document map and a separate filter pass, then packed through another map.",
-    "Forked workers now encode 32 byte-balanced spans in 4,096-document batches through gigatoken (fail-closed verified per batch against Hugging Face), stream Arrow directly, pack whole 1,000-row units in place, and overlap tokenizer and Parquet loads.",
-    "The bake runs 8.70x faster (49.93 → 5.74 s; 592 → 22.4 CPU-seconds; whole launch 2.65x) with identical packed digests on every repeat.",
+    "Stock Halo kept ~11.9 of 16 CPUs saturated yet still burned 43.3 of 49.9 s (87%) in a per-document Python map and separate filter pass before packing through another map.",
+    "Built on our shared `halo/data` pipeline, 16 forked workers pull 32 byte-balanced spans, encode 4,096-document batches in `gigatoken` (fail-closed checked per batch against Hugging Face), pack whole 1,000-row units in place, and stream Arrow straight to disk while overlapping loads.",
+    "Data processing runs 8.70x faster (49.93 → 5.74 s, 592 → 22.4 CPU-seconds, 2.65x whole launch) with bit-identical packed digests on every repeat.",
   ],
   kpis: [
     {
@@ -90,7 +90,7 @@ export const optGptOss: OptEntry = {
   category: "data-processing",
   hardware: "16 pinned CPUs",
   summary:
-    "Forked span workers with 4,096-document gigatoken bulk encoding, overlapped loads, and in-worker Arrow packing cut gpt-oss-20b data processing from 49.93 s to 5.74 s (8.70x) with byte-identical packed rows.",
+    "Stock Halo burned 592 CPU-seconds (~11.9 busy cores) to push 100,000 documents through gpt-oss-20b's tokenizer and packer. Our shared `halo/data` span-worker + `gigatoken` pipeline crushes tokenize + filter 29.3x (43.31 → 1.48 s), cutting the full bake from 49.93 s to 5.74 s (8.70x) with bit-identical packed rows.",
   unit: "rows/s",
   pointNoun: "sample",
   branch: "opt-gptoss-final",

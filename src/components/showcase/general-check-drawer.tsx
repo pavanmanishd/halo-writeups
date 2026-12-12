@@ -115,9 +115,7 @@ function PassBadge({ ok, label }: { ok: boolean; label: string }) {
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold",
-        ok
-          ? "border-emerald-600/30 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/30 dark:text-emerald-300"
-          : "border-red/35 bg-red-dim text-red",
+        ok ? "border-green/30 bg-green-dim text-green" : "border-red/35 bg-red-dim text-red",
       )}
     >
       {ok ? (
@@ -277,7 +275,7 @@ export function GeneralCheckDrawer({ slug }: { slug: string }) {
               className={cn(
                 "transition-colors",
                 row.statusChange === "improved"
-                  ? "bg-emerald-500/[0.04]"
+                  ? "bg-green/[0.04]"
                   : row.statusChange === "changed"
                     ? "bg-yellow-dim/25"
                     : "bg-surface",
@@ -307,7 +305,7 @@ export function GeneralCheckDrawer({ slug }: { slug: string }) {
 
                 <div className="flex shrink-0 items-center gap-1.5">
                   {row.statusChange === "improved" ? (
-                    <span className="rounded-full border border-emerald-600/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:border-emerald-400/35 dark:text-emerald-300">
+                    <span className="rounded-full border border-green/35 bg-green-dim px-2 py-0.5 font-mono text-[10px] font-semibold text-green">
                       FAIL → PASS
                     </span>
                   ) : row.statusChange === "changed" ? (

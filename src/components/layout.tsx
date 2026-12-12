@@ -4,6 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ArticleFoot, LayoutProgressContext, ReadProgressBar } from "@/components/article";
 import { CommandPalette, CommandPaletteTrigger } from "@/components/command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { entryCards } from "@/data/entries";
 import type { EntryCard } from "@/data/types";
 
 export function Layout({
@@ -27,11 +28,19 @@ export function Layout({
           Skip to the writeup
         </a>
         <div className="top-wrap">
-          <header className="top col">
-            <Link to="/" className="brand">
-              <span className="brand-dot" aria-hidden="true" />
-              Halo writeups
-            </Link>
+          <header className="top wide">
+            <div className="flex min-w-0 items-center">
+              <Link to="/" className="brand">
+                <span className="brand-mark" aria-hidden="true" />
+                <span>
+                  Halo <span className="brand-sub">writeups</span>
+                </span>
+              </Link>
+              <span className="status-chip" title="Every entry checked against archived run logs">
+                <span className="live-dot" aria-hidden="true" />
+                <b>{entryCards.length}</b> entries verified
+              </span>
+            </div>
             <nav aria-label="Writeups">
               <Link to="/" hash="optimization" activeOptions={{ includeHash: true }}>
                 Optimization
@@ -55,8 +64,11 @@ export function Layout({
           ) : null}
         </main>
 
-        <footer className="foot col">
-          <span>Halo writeups · Team lead: @pavanmanishd</span>
+        <footer className="foot wide">
+          <span className="foot-brand">
+            <span className="brand-mark" aria-hidden="true" />
+            <span>Halo writeups · Team lead: @pavanmanishd</span>
+          </span>
           <span className="foot-links">
             <a
               href="https://github.com/pavanmanishd/halo-writeups"

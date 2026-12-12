@@ -448,14 +448,10 @@ export function BenchmarkWorkbench() {
   return (
     <div className="space-y-3">
       {/* Filter & Sort Toolbar */}
-      <div className="flex flex-col gap-3 rounded-[10px] border border-[var(--line)] bg-[var(--slab)] p-3 sm:p-3.5">
+      <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--line)] bg-[var(--card)] p-3 shadow-[var(--hl)] sm:p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Group Tabs */}
-          <div
-            role="tablist"
-            aria-label="Filter by competition track"
-            className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--bg)] p-1"
-          >
+          <div role="tablist" aria-label="Filter by competition track" className="seg">
             {groupTabs.map((tab) => {
               const active = group === tab.id;
               return (
@@ -467,9 +463,9 @@ export function BenchmarkWorkbench() {
                   aria-selected={active}
                   onClick={() => setGroup(tab.id)}
                   className={cn(
-                    "scroll-mt-24 rounded-[6px] px-2.5 py-1 text-[12.5px] font-medium transition-colors",
+                    "scroll-mt-24 rounded-[7px] px-3 py-1 text-[12.5px] font-medium transition-colors",
                     active
-                      ? "bg-[var(--ink)] text-[var(--bg)] shadow-xs"
+                      ? "bg-[var(--card)] text-[var(--ink)] shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-[var(--edge)]"
                       : "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
                   )}
                 >
@@ -544,7 +540,7 @@ export function BenchmarkWorkbench() {
       </div>
 
       {/* Responsive Comparison Table / List */}
-      <div className="overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--bg)]">
+      <div className="overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--card)] shadow-[var(--hl),var(--shadow-card)]">
         {/* Desktop Column Headers */}
         <div
           aria-hidden="true"
@@ -678,7 +674,7 @@ export function BenchmarkWorkbench() {
                           />
                         ) : null}
                         <div
-                          className="absolute inset-y-0 rounded-r-full bg-[var(--yellow)] transition-all duration-300"
+                          className="absolute inset-y-0 rounded-r-full bg-gradient-to-r from-[color-mix(in_srgb,var(--yellow)_55%,transparent)] to-[var(--yellow)] shadow-[0_0_10px_color-mix(in_srgb,var(--yellow)_55%,transparent)] transition-all duration-300"
                           style={{
                             left: `${row.barBasePct}%`,
                             width: `${Math.max(2.5, row.barTotalPct - row.barBasePct)}%`,
@@ -703,7 +699,7 @@ export function BenchmarkWorkbench() {
                           "inline-flex items-center gap-1 rounded-[7px] border px-2.5 py-1.5 text-[12px] font-medium transition-colors",
                           isExpanded
                             ? "border-[color-mix(in_srgb,var(--yellow)_45%,var(--line))] bg-[var(--yellow-dim)] text-[var(--yellow)]"
-                            : "border-[var(--line)] bg-[var(--slab)] text-[var(--ink)] hover:border-[var(--edge)] hover:bg-[var(--hover)]",
+                            : "border-[var(--line)] bg-[var(--slab)] text-[var(--ink)] shadow-[var(--hl)] hover:border-[var(--edge)] hover:bg-[var(--hover)]",
                         )}
                       >
                         <span>Quick proof</span>
@@ -719,10 +715,13 @@ export function BenchmarkWorkbench() {
                       <Link
                         to="/$slug"
                         params={{ slug: row.slug }}
-                        className="inline-flex items-center gap-1 rounded-[7px] bg-[var(--ink)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--bg)] no-underline transition-opacity hover:opacity-90"
+                        className="group/read inline-flex items-center gap-1 rounded-[7px] border border-[color-mix(in_srgb,var(--yellow)_40%,var(--line))] bg-[var(--yellow-dim)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--yellow)] no-underline transition-colors hover:border-[var(--yellow)]"
                       >
                         <span>Read writeup</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowRight
+                          className="h-3.5 w-3.5 transition-transform group-hover/read:translate-x-0.5"
+                          aria-hidden="true"
+                        />
                       </Link>
                     </div>
                   </div>
@@ -767,7 +766,7 @@ export function BenchmarkWorkbench() {
                         {row.proofChecks.map((check) => (
                           <span
                             key={check}
-                            className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                            className="inline-flex items-center gap-1 rounded-full border border-green/30 bg-green-dim px-2 py-0.5 font-mono text-[11px] font-medium text-green shadow-[0_0_10px_-4px_var(--green)]"
                           >
                             <Check className="h-3 w-3 shrink-0" aria-hidden="true" />
                             <span>{check}</span>
@@ -778,7 +777,7 @@ export function BenchmarkWorkbench() {
                       {/* Two-Column Proof Content: Measured Splits + Copyable Command */}
                       <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
                         {/* Left: Top Measured Points / Splits */}
-                        <div className="min-w-0 rounded-[8px] border border-[var(--line)] bg-[var(--card)] p-3">
+                        <div className="min-w-0 rounded-[10px] border border-[var(--line)] bg-[var(--card)] p-3 shadow-[var(--hl)]">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <span className="font-mono text-[11px] font-medium uppercase tracking-[0.05em] text-[var(--ink-2)]">
                               {row.proofSplitsTitle}

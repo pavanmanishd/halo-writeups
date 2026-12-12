@@ -292,8 +292,8 @@ export const optMeta: OptEntry = {
   slug: "opt-meta",
   track: "optimization",
   plainWords: [
-    "This entry trains a LoRA adapter on Muse Glimmer, a 30-billion-parameter model, on one GPU. Only the small adapter learns; the 30B model stays frozen. The base code still paid for the frozen model as if it were training: 16-bit matrix math through every frozen layer, vocabulary scores across all 202,000 tokens at every position, and full activation recomputation through every layer to save memory.",
-    "We run the frozen projections in 8-bit from one stored copy, score only the positions that carry a training label, and spend the memory that frees on recomputing fewer layers. Training steps run 1.93 times faster, whole launches run 1.43 times faster, and the 32,768-token point that ran out of memory on the base now fits.",
+    "LoRA fine-tuning on Muse Glimmer 30B updates only a tiny set of low-rank adapter matrices while the 30-billion-parameter base model stays completely frozen. Stock Halo still billed every step as if the whole 30B model were training: 16-bit matrix math across every frozen projection, full 202,000-token vocabulary logits at every position, and mandatory activation recomputation across all 52 layers to survive the memory pressure those choices created.",
+    "We invert that trade-off: run the frozen base in 8-bit FP8 from a single stored copy, compute loss exclusively on supervised label positions so the 202k-wide logit tensor never materializes, and reinvest every gigabyte freed into uncheckpointing decoder layers. Training steps run 1.93 times faster, whole launches finish 1.43 times faster, and 32,768-token training — which runs out of memory on stock Halo — fits comfortably at 96.9 GiB.",
   ],
   title: "Muse Glimmer 30B LoRA: training steps 1.93x faster on one H200",
   model: "meta-models/Muse-Glimmer-30B",
@@ -301,7 +301,7 @@ export const optMeta: OptEntry = {
   category: "sft-step-time",
   hardware: "1× H200",
   summary:
-    "Only the LoRA adapters train, so we stopped paying full 16-bit and logit costs for the frozen 30B base: frozen projections run in 8-bit FP8 from one weight copy, cross-entropy scores only supervised tokens, and the freed VRAM buys back activation recomputation.",
+    "LoRA leaves the 30B base completely frozen, yet stock Halo still paid full bf16 weight, 202k-logit, and 52-layer recomputation costs on every step. Quantizing frozen projections to single-copy power-of-two `e4m3`, scoring supervised tokens only, and feeding the freed VRAM straight into an exact checkpoint planner drives 1.93x faster steps, stays under 0.6% loss gap, and fits 32k context on a single H200 where base OOMs.",
   kpis: [
     {
       value: "1.93x",
@@ -325,9 +325,9 @@ export const optMeta: OptEntry = {
     },
   ],
   inShort: [
-    "Frozen projections run in e4m3 FP8 from a single copy via power-of-two per-row scales and on-the-fly Triton transpose; cross-entropy scores only supervised tokens so the 202k-wide logits never materialize.",
-    "An exact checkpointing planner converts that freed VRAM directly into speed — dropping all 52 checkpoints at 1k, 2k, and 4k×1, keeping 9–29 layers uncheckpointed at larger shapes, and fitting 32k×1 at 96.9 GiB.",
-    "Every kit check passes on every repeat across all 9 measured points (1.93x steps, 1.43x whole launch), with per-step loss staying under 0.6% of the base (less than one-eighth of the kit's 5% band).",
+    "Frozen weights halve into single-copy `e4m3` FP8 with power-of-two per-row scales (rebuilt transposed on the fly in Triton during backward), while Liger chunked cross-entropy over supervised positions keeps ~36 GB of 202k-wide logits from ever materializing.",
+    "An exact step-1 checkpoint planner turns that freed VRAM directly into speed — leaving all 52 layers uncheckpointed at 1k, 2k, and 4k×1, keeping 9–29 layers uncheckpointed at larger shapes, and fitting 32k×1 at 96.9 GiB where stock Halo OOMs.",
+    "Every kit check passes on every repeat across all 9 shared points (1.93x steps, 1.43x whole launch), with per-step loss staying under 0.6% of base — less than one-eighth of the kit's 5% tolerance.",
   ],
   glossary: [
     {
@@ -366,8 +366,8 @@ export const optMeta: OptEntry = {
     },
   ],
   abstract: [
-    "On one H200, Muse Glimmer 30B LoRA SFT sweeps 12 sequence-length and batch points from 1k to 32k tokens; because 16k × max equals 16k × 1 (measured once) and both 32k points OOM on the base, the kit scores 9 shared points. Across those 9 points, frozen bf16 weights (~56 GB), full 202k-vocabulary logits (~36 GB at 16k), per-adapter PEFT GEMMs, and mandatory 52-layer checkpointing dominate the step, while ~50 s of start-up precedes step 1.",
-    "Six opt-in switches attack each cost without altering PEFT's saved adapter format: single-copy e4m3 frozen weights, Liger chunked cross-entropy over supervised positions only, packed q/k/v and gate/up LoRA projections, exact step-1 memory-budgeted checkpoint planning, bf16 centred RMSNorm weights, and deferred imports plus streamed weight loading. Throughput rises from 2,288.7 to 4,417.8 tokens/s/GPU (1.9303x geometric mean, ranging from 1.75x at 16k to 2.28x at 4k×1), whole launches run 1.43x faster, and 32k×1 fits at 3,832 tokens/s (96.9 GiB). Step-1 loss stays within 0.39% and mean loss within 0.001 of the base at every point.",
+    "On one H200, Muse Glimmer 30B LoRA SFT sweeps 12 sequence-length and batch points from 1k to 32k tokens; because 16k × max equals 16k × 1 (measured once) and both 32k points OOM on base, the kit scores 9 shared points. Across those 9 points, stock Halo pays for frozen bf16 weights (~56 GB), full 202k-vocabulary logits (~36 GB at 16k), fragmented per-adapter PEFT GEMMs, and mandatory 52-layer activation recomputation, preceded by ~50 s of cold start-up.",
+    "Six opt-in switches dismantle those costs while keeping PEFT's saved adapter format intact: single-copy power-of-two `e4m3` frozen weights, Liger chunked cross-entropy over supervised positions only, packed `q/k/v` and `gate/up` LoRA projections, exact step-1 memory-budgeted checkpoint planning, bf16 centred RMSNorm weights, and deferred imports with streamed loading. Throughput jumps from 2,288.7 to 4,417.8 tokens/s/GPU (1.9303x geometric mean; 1.75x at 16k to 2.28x at 4k×1), whole launches speed up 1.43x, and 32k×1 trains at 3,832 tokens/s (96.9 GiB). Step-1 loss holds within 0.39% and mean loss within 0.001 of base at every single point.",
   ],
   setup: [
     { label: "Machine", value: "One NVIDIA H200 (141 GB), Modal" },
@@ -493,58 +493,58 @@ export const optMeta: OptEntry = {
     {
       what: "e4m3 frozen base",
       flag: "HALO_FP8_FROZEN_BASE=1",
-      why: "Only the adapters train, yet every step runs each frozen projection as a bf16 GEMM twice, forward and for the input gradient, and the bf16 weights take about 56 GB of the card.",
-      how: "Each frozen weight is quantized once, at load, to e4m3 with one power-of-two scale per output row. The forward runs torch's scaled matmul on that weight and on the activation, quantized per row by a Triton kernel. The input gradient needs the weight transposed: one Triton kernel rebuilds the transposed e4m3 operand from the same copy on every backward pass, and since the scales are powers of two the rebuild is exact, so one copy is all the branch holds. Adapters, their gradients and the optimizer stay in bf16. The narrow 6656 × 256 linears, and micro-batches under 2,048 tokens, keep bf16: there the quantization costs more than the GEMM saves.",
+      why: "Even though LoRA freezes the entire 30B backbone, every step still executes every frozen projection twice in bf16 (forward and input gradient) while parking ~56 GB of bf16 weights in HBM.",
+      how: "At load, each frozen weight quantizes once to `e4m3` with one power-of-two scale per output row. Forward dispatches PyTorch scaled matmul against activations quantized per row by a Triton kernel. For the input gradient, a second Triton kernel reconstructs the transposed `e4m3` operand on the fly from that same single copy — exact because power-of-two scales shift exponents without rounding mantissas — eliminating ~28 GB of duplicate transposed weights. Adapters, gradients, and optimizer state remain bf16. Narrow 6656 × 256 linears and micro-batches under 2,048 tokens stay gated on bf16 where quantization overhead beats Hopper FP8 savings.",
       numerics:
-        "The frozen GEMMs round through e4m3, so the loss moves a little. Every kit loss check passes; the table under Correctness gives the gaps per point.",
+        "Frozen GEMMs round through `e4m3`, nudging loss slightly. Every kit loss check passes with wide margin; per-point deltas sit in the Correctness table below.",
       effect:
-        "On top of the plan, the full row went from 1.299 to 1.592 with two copies (Dec 7). With one copy, at 8k × 1 and 4k × 5: 1.441 and 1.454 over the base, with peaks 84.7 → 62.8 GiB and 125.3 → 103.4 GiB in those launches (103.3 GiB in the final row).",
+        "Layered onto the checkpoint plan, two-copy `e4m3` lifted the full row from 1.299 to 1.592 (Dec 7). Dropping the second copy hit 1.441 at 8k × 1 and 1.454 at 4k × 5, slicing peaks 84.7 → 62.8 GiB and 125.3 → 103.4 GiB (103.3 GiB in the final row).",
     },
     {
       what: "Loss on the supervised positions only",
       flag: "HALO_SUPERVISED_HEAD_LOSS=1",
-      why: "The vocabulary is 202k wide. The base projects every position to logits, softcaps them, upcasts them and runs cross-entropy, though the row trains on completion tokens only; at 16k tokens the logits and their gradient take about 36 GB.",
-      how: "The hidden states of positions whose label is not -100 are gathered first. The head then runs as Liger's fused linear cross-entropy over those rows in chunks, with the logit softcap inside the kernel. The full logits tensor is never built, and the gradient flows back only to the gathered rows.",
+      why: "With a 202k-token vocabulary, projecting every position to logits, softcapping, upcasting, and running cross-entropy burns ~36 GB at 16k tokens — even though SFT supervises completion tokens only.",
+      how: "Hidden states whose label is not `-100` gather first, then flow into Liger's chunked fused linear cross-entropy with the logit softcap fused inside the kernel. The full 202k logit matrix never exists in HBM, and gradients scatter straight back to the supervised positions.",
       numerics:
-        "The chunked loss sums in a different order from one cross-entropy over the whole tensor, so the loss differs in its last digits.",
+        "Chunked accumulation sums in a different order than monolithic cross-entropy, differing only in the lowest digits.",
       effect:
-        "Together with packed LoRA, at 4k × 1 and 16k × 1: 1.941 and 1.526 over the base; the peak at 16k fell from 111.8 to 75.8 GiB.",
+        "Paired with packed LoRA, 4k × 1 hit 1.941 and 16k × 1 hit 1.526 over base, cutting 16k peak VRAM from 111.8 to 75.8 GiB.",
     },
     {
       what: "Packed LoRA",
       flag: "HALO_PACKED_LORA=1",
-      why: "PEFT runs every adapter as its own small GEMMs. The q, k and v adapters each project the same normed input through their own lora_A, and every delta is added to a new copy of the base output.",
-      how: "The lora_A weights of q, k and v are concatenated so one GEMM computes all three down-projections; gate and up do the same. Each lora_B result is added into the base output in place with addmm_. Parameters, optimizer state and the saved adapter keep PEFT's per-module layout; only the forward groups them.",
+      why: "Stock PEFT launches separate small GEMMs for every adapter — `q`, `k`, and `v` each project the exact same normalized input through their own `lora_A` and allocate a fresh copy of the base output for every delta.",
+      how: "We concatenate `lora_A` across `q/k/v` and across `gate/up` so one GEMM computes each group's down-projections, then accumulate `lora_B` deltas directly into the base output in place with `addmm_`. Parameter tensors, optimizer state, and saved adapter checkpoints preserve PEFT's standard per-module layout.",
       numerics:
-        "The modules in a group share one dropout mask instead of drawing one each. Every element still drops with p = 0.05.",
-      effect: "Measured with the supervised-position loss, above.",
+        "Adapters inside a group share one dropout mask instead of drawing separately; every element still drops at p = 0.05.",
+      effect: "Measured alongside supervised-position head loss above.",
     },
     {
       what: "An exact checkpointing plan",
       flag: "HALO_GC_PLAN=1",
-      why: "The base checkpoints all 52 layers at every point, so every forward runs twice, even at 1k tokens where most of the card is free.",
-      how: "The plan runs step 1 fully checkpointed and records the peak and each layer's activation size. From step 2 onward, it disables checkpointing on the top K layers — choosing the largest K whose predicted peak stays within the card's ~113 GiB safety-margined budget. K was 52 at 1k, 2k and 4k batch 1, 29 at 8k × 1, 13 at 16k tokens per step, 9 at 4k × 5 and 4 at 32k.",
-      numerics: "None. The plan changes which activations are recomputed, not what is computed.",
+      why: "Stock Halo checkpoints all 52 layers unconditionally — running every forward pass twice even at 1k tokens where half the H200 sits empty.",
+      how: "Step 1 runs fully checkpointed to measure real peak VRAM and exact per-layer activation footprints. From step 2 onward, the planner leaves the top K layers uncheckpointed — picking the largest K whose predicted peak stays inside the card's ~113 GiB safety-margined budget. Here K lands at 52 (zero recomputation) for 1k, 2k, and 4k×1; 29 at 8k×1; 13 at 16k tokens/step; 9 at 4k×5; and 4 at 32k.",
+      numerics: "None: skipping recomputation computes the exact same forward activations.",
       effect:
-        "With fused norms, the grouped AdamW and the host trims, the full row measured 1.299, 2.12x at 1k × 1 (Dec 7).",
+        "Combined with fused norms, grouped AdamW, and host trims, the full row reached 1.299 (2.12x at 1k × 1, Dec 7).",
     },
     {
       what: "Norm weight in the run's dtype",
       flag: "HALO_NORM_WEIGHT_RUN_DTYPE=1",
-      why: "Glimmer's RMSNorm is centred: its weight is 1 + w. The base builds 1 + w in fp32 on every call and runs the norm through an fp32 copy of the activation and a cast back.",
-      how: "1 + w is computed once and held in bf16, so the fused norm kernel reads the bf16 activation and weight directly.",
-      numerics: "1 + w rounds to bf16: at most one bf16 ulp per element.",
+      why: "Glimmer uses centred RMSNorm (`1 + w`). Stock Halo recomputes `1 + w` in fp32 on every call, forcing an fp32 activation copy and round-trip cast around every norm.",
+      how: "`1 + w` is materialized once and held in bf16 so the fused RMSNorm kernel reads bf16 activations and weights straight from memory.",
+      numerics: "`1 + w` rounds once to bf16 — at most 1 bf16 ULP per element.",
       effect:
-        "Removes an fp32 copy and a cast around every norm call; that copy was a visible elementwise cost in the step's profile at 4k × 5.",
+        "Eliminates an fp32 copy and cast at every norm call, previously a visible elementwise hotspot in the 4k × 5 profile.",
     },
     {
       what: "Shorter start-up",
       flag: "HALO_FAST_START=1",
-      why: "On Modal a launch spends about 50 s before step 1 is done: 27 s importing, 10 s reading 60 GB of weights, and the rest building the trainer.",
-      how: "Safetensors shards are read by a thread pool into pinned host buffers and copied to the GPU as they land, on one rank per node, and the snapshot path is resolved once. Independently of the switch, the training scripts now import the reporting backends, Liger's model registry, the context-parallel family modules, bitsandbytes' converter and the S3 client only on the path that uses them; a CPU test holds them out of the import graph.",
+      why: "Cold Modal launches burned ~50 s before step 1 finished: 27 s importing modules, 10 s reading 60 GB of weights, and the rest wiring up the trainer.",
+      how: "A thread pool streams safetensors shards into pinned host buffers and pushes them to GPU as they arrive (one rank per node) while resolving the snapshot path once. Independently of the flag, training scripts defer reporting backends, Liger's model registry, context-parallel modules, `bitsandbytes`' converter, and the S3 client until the active branch calls them, verified by a CPU import-graph test.",
       numerics: "None.",
       effect:
-        "Imports fell 26.8 → 20.0 s median (20.1 s on the single median-start-up launch below) on Modal. On a Hugging Face H200 with local disk the weight load dropped from 9.6 s to 3–6 s and start-up from 35.3 s to 31.5 s at 4k × 1. On Modal's network volume the streamed read is slower than from_pretrained (13–15 s vs. 10 s), limiting Modal start-up gain to 1.08x.",
+        "Imports fell 26.8 → 20.0 s median (20.1 s on the median-start-up launch below) on Modal. On local NVMe (Hugging Face Jobs H200), weight load dropped 9.6 → 3–6 s and 4k × 1 start-up dropped 35.3 → 31.5 s. On Modal's network volume, streamed threads contend and run slower than `from_pretrained` (13–15 s vs. 10 s), holding Modal start-up gain to 1.08x.",
     },
   ],
   anatomy: [
@@ -579,7 +579,7 @@ export const optMeta: OptEntry = {
   memoryTitle: "Peaks rise where memory was free and fall where the base was at its limit",
   memoryBudget: 113,
   memoryNote:
-    "Each switch that saves memory feeds the checkpointing plan, which spends what was freed on leaving more layers out of a checkpoint. So peaks rise toward the plan's budget of about 113 GiB where the base sat low, and fall where the base sat at its limit. At 4k × 5 the base peaks at 125.3 GiB with every layer checkpointed; this branch peaks at 103.3 GiB with 9 layers left out. At 32k the base runs out of memory; this branch fits at 96.9 GiB with 4 layers left out.",
+    "Memory savings feed a closed loop: every gigabyte reclaimed from single-copy `e4m3` weights and supervised-only loss goes straight to the checkpoint planner, which spends it on keeping more layers uncheckpointed. Peaks therefore rise toward the ~113 GiB budget where stock Halo left VRAM idle, and drop sharply where stock Halo hit the wall. At 4k × 5, base peaks at 125.3 GiB with all 52 layers checkpointed; our branch peaks at 103.3 GiB with 9 layers left uncheckpointed. At 32k, base OOMs while our branch trains at 96.9 GiB with 4 layers uncheckpointed.",
   lossGap: {
     point: "seq 4k, batch 5",
     title: "At 4k, batch 5 the loss gap stays under 0.6% at every step; the kit allows 5%",
@@ -606,15 +606,15 @@ export const optMeta: OptEntry = {
   numericsNote:
     "Step-1 loss is the first step's loss before any update. Mean loss is over the 25 steps of the median curve. The last column is the spread of the base's own three repeats: the gap to this branch is of the same size as the base's run-to-run spread, and every kit loss check (step1_loss, loss_band, loss_mean) passed on every repeat.",
   headroom: [
-    "In a two-step GPU profile at 4k × 5 (10.3 s total GPU kernel time, one commit before final), cuBLAS sm90 FP8 GEMMs already account for 42% of step time.",
-    "bf16 matmuls (aten::mm and addmm: the LoRA projections and the narrow linears kept in bf16) are 17%. Moving the 6656 × 256 linears to e4m3 needs a quantization fused into the GEMM's prologue to pay.",
-    "RMSNorm forward and backward are 7%, FlashAttention 3 forward and backward 5%, per-row activation quantization 3%, and LoRA dropout 3%. Fusing dropout into the lora_A GEMM would remove the last of these.",
-    "Auto-detecting network volumes to fall back to from_pretrained while streaming only on local NVMe would recover the 3–5 s lost during weight load on Modal.",
+    "In a two-step GPU profile at 4k × 5 (10.3 s total GPU kernel time, one commit before final), cuBLAS `sm90` FP8 GEMMs already own 42% of step time — the workload is squarely tensor-core heavy.",
+    "bf16 matmuls (`aten::mm` and `addmm` for LoRA projections and narrow linears kept in bf16) take 17%. Moving the 6656 × 256 linears to `e4m3` would require fusing quantization straight into the GEMM prologue to pay back.",
+    "RMSNorm forward and backward account for 7%, FlashAttention 3 forward and backward 5%, per-row activation quantization 3%, and LoRA dropout 3% — the last removable by fusing dropout into `lora_A`.",
+    "Gating `HALO_FAST_START` to local NVMe while falling back to `from_pretrained` on network volumes would reclaim the 3–5 s lost during Modal weight loads.",
   ],
   dropped: [
-    "Holding two e4m3 weight copies (row-major + pre-transposed, measured at 1.592x on Dec 7): consumed ~28 GB of extra VRAM; replaced by exact power-of-two per-row scales with on-the-fly Triton transpose, freeing VRAM that the checkpointing planner converted into 1.93x throughput and a fitting 32k point.",
-    "FP8 on narrow projections (6656 × 256) and micro-batches under 2,048 tokens: per-row activation quantization overhead outweighed the sm90 FP8 GEMM speedup, so both stay gated on bf16.",
-    "Unconditional streamed shard loading on network volumes: HALO_FAST_START=1 cut local-disk load from 9.6 s to 3–6 s on HF Jobs, but regressed 10 s → 13–15 s on Modal's network volume (documented honestly as a local-disk win / future filesystem-gating target).",
+    "Keeping two `e4m3` copies per frozen weight (row-major + pre-transposed, measured at 1.592x on Dec 7): ate ~28 GB of VRAM; replaced with power-of-two per-row scales and on-the-fly Triton transpose, handing that memory to the checkpoint planner for 1.93x throughput and a fitting 32k point.",
+    "FP8 on narrow 6656 × 256 projections and micro-batches under 2,048 tokens: per-row activation quantization cost more than `sm90` FP8 GEMMs saved, so both remain gated on bf16.",
+    "Unconditional streamed shard loading on network volumes: `HALO_FAST_START=1` cut local-disk load from 9.6 s to 3–6 s on Hugging Face Jobs, yet slowed down 10 s → 13–15 s on Modal's network volume (kept honestly documented as a local-disk win and future filesystem-gating target).",
   ],
   extras: [
     "Fused Glimmer norms, AdamWBF16's multi-tensor launch on Hopper, and the skipped checkpoint RNG-state save carry over from this branch's earlier stack.",

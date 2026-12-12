@@ -19,6 +19,7 @@ import {
   SkipBack,
   SkipForward,
   Skull,
+  Snowflake,
   Sparkles,
   Undo2,
   Unlock,
@@ -128,7 +129,7 @@ function describeDiffField(
 function StatusBadge({ status }: { status: SimStatus }) {
   if (status === "won") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-emerald-700 dark:border-emerald-400/30 dark:text-emerald-300">
+      <span className="inline-flex items-center gap-1 rounded-full border border-green/35 bg-green-dim px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-green shadow-[0_0_12px_-4px_var(--green)]">
         <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
         WIN
       </span>
@@ -157,6 +158,17 @@ function StatusBadge({ status }: { status: SimStatus }) {
   );
 }
 
+type TileKind =
+  | "floor"
+  | "wall"
+  | "ice"
+  | "goal"
+  | "goal-done"
+  | "spike"
+  | "spike-soft"
+  | "bridge-up"
+  | "bridge-down";
+
 function TileCell({
   cell,
   otherCell,
@@ -181,73 +193,48 @@ function TileCell({
   const isBridgeUp = cell.bridgeLabel !== null && cell.bridgeUp;
   const isDoorClosed = cell.doorLabel !== null && !cell.doorOpen;
   const isDoorOpen = cell.doorLabel !== null && cell.doorOpen;
+  const occupied = cell.hasPlayer || cell.hasBlock;
 
-  let tileBg = "bg-card border-border/80";
-  if (isWall) {
-    tileBg = "bg-neutral-800 border-neutral-900/50 dark:bg-neutral-700/90 dark:border-neutral-600";
-  } else if (isBridgeDown) {
-    tileBg =
-      "bg-neutral-900/12 border-dashed border-neutral-400/80 dark:bg-black/65 dark:border-neutral-600";
-  } else if (isBridgeUp) {
-    tileBg =
-      "bg-emerald-500/16 border-emerald-600/45 dark:bg-emerald-500/20 dark:border-emerald-400/45";
-  } else if (isIce) {
-    tileBg = "bg-sky-100/90 border-sky-300/80 dark:bg-sky-950/75 dark:border-sky-600/60";
-  } else if (isGoal) {
-    tileBg = cell.goalVisited
-      ? "bg-emerald-500/20 border-emerald-600/55 dark:bg-emerald-500/25 dark:border-emerald-400/60"
-      : "bg-yellow-dim border-yellow/55";
-  } else if (isSpike) {
-    tileBg =
-      rules.hazards === "lethal"
-        ? "bg-red-dim border-red/50"
-        : "bg-red-dim/45 border-dashed border-red/30";
-  }
+  let kind: TileKind = "floor";
+  if (isWall) kind = "wall";
+  else if (isBridgeDown) kind = "bridge-down";
+  else if (isBridgeUp) kind = "bridge-up";
+  else if (isIce) kind = "ice";
+  else if (isGoal) kind = cell.goalVisited ? "goal-done" : "goal";
+  else if (isSpike) kind = rules.hazards === "lethal" ? "spike" : "spike-soft";
+
+  const glyph = compact ? "h-3 w-3" : "h-3.5 w-3.5";
 
   return (
     <div
-      className={cn(
-        "relative flex aspect-square select-none items-center justify-center rounded-[5px] border transition-all duration-150",
-        tileBg,
-        isDiff && "z-10 ring-2 ring-yellow ring-offset-1 ring-offset-surface",
-      )}
+      className="gw-tile"
+      data-kind={kind}
+      data-diff={isDiff ? "true" : undefined}
       title={`(${cell.row}, ${cell.col})`}
     >
-      {/* Subtle wall masonry texture */}
-      {isWall ? (
-        <span
+      {/* Ice crystal */}
+      {isIce && !occupied && !cell.switchLabel ? (
+        <Snowflake
           aria-hidden="true"
-          className="h-[58%] w-[58%] rounded-[2px] border border-white/10 bg-white/5"
+          className={cn("relative text-blue opacity-80", compact ? "h-2.5 w-2.5" : "h-3 w-3")}
         />
       ) : null}
 
-      {/* Ice sheen indicator */}
-      {isIce && !cell.hasPlayer && !cell.hasBlock && !cell.switchLabel ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "font-mono font-semibold text-sky-600/75 dark:text-sky-300/80",
-            compact ? "text-[10px]" : "text-xs",
-          )}
-        >
-          *
-        </span>
-      ) : null}
-
       {/* Spikes geometric triangles */}
-      {isSpike && !cell.hasPlayer && !cell.hasBlock ? (
+      {isSpike && !occupied ? (
         <svg
           viewBox="0 0 24 24"
           aria-hidden="true"
           className={cn(
+            "gw-glyph-glow",
             compact ? "h-3.5 w-3.5" : "h-4 w-4",
-            rules.hazards === "lethal" ? "text-red" : "text-red/45",
+            rules.hazards === "lethal" ? "text-red" : "text-red/50",
           )}
         >
           <path
             d="M3 19L7.5 7L12 19M12 19L16.5 7L21 19"
             fill="currentColor"
-            fillOpacity={rules.hazards === "lethal" ? 0.35 : 0.14}
+            fillOpacity={rules.hazards === "lethal" ? 0.4 : 0.14}
             stroke="currentColor"
             strokeWidth="2"
             strokeLinejoin="round"
@@ -256,12 +243,12 @@ function TileCell({
       ) : null}
 
       {/* Goal emblem */}
-      {isGoal && !cell.hasPlayer && !cell.hasBlock ? (
+      {isGoal && !occupied ? (
         <span
           className={cn(
-            "font-mono font-bold leading-none",
+            "gw-glyph-glow font-mono font-bold leading-none",
             compact ? "text-[11px]" : "text-xs",
-            cell.goalVisited ? "text-emerald-700 dark:text-emerald-300" : "text-yellow",
+            cell.goalVisited ? "text-green" : "text-yellow",
           )}
         >
           {cell.goalVisited ? "✓" : "G"}
@@ -269,26 +256,19 @@ function TileCell({
       ) : null}
 
       {/* Switch pressure plate */}
-      {cell.switchLabel && !cell.hasPlayer && !cell.hasBlock ? (
-        <span
-          className={cn(
-            "inline-flex items-center justify-center rounded-[4px] border border-blue/50 bg-blue-dim font-mono font-bold uppercase text-blue",
-            compact ? "h-4.5 w-4.5 text-[9px]" : "h-5.5 w-5.5 text-[10px]",
-          )}
-        >
+      {cell.switchLabel && !occupied ? (
+        <span className={cn("gw-switch", compact ? "text-[9px]" : "text-[10px]")}>
           {cell.switchLabel}
         </span>
       ) : null}
 
       {/* Bridge deck / void */}
-      {cell.bridgeLabel && !cell.hasPlayer && !cell.hasBlock ? (
+      {cell.bridgeLabel && !occupied ? (
         <span
           className={cn(
             "flex flex-col items-center justify-center font-mono font-semibold leading-none",
             compact ? "text-[9px]" : "text-[10px]",
-            isBridgeUp
-              ? "text-emerald-800 dark:text-emerald-200"
-              : "text-neutral-500 dark:text-neutral-400",
+            isBridgeUp ? "text-green" : "text-ink-2",
           )}
         >
           <span>{isBridgeUp ? "=" : "×"}</span>
@@ -297,65 +277,44 @@ function TileCell({
       ) : null}
 
       {/* Key item */}
-      {cell.keyLabel && !cell.hasPlayer && !cell.hasBlock ? (
-        <span className="inline-flex flex-col items-center justify-center leading-none text-yellow">
-          <KeyRound className={cn(compact ? "h-3 w-3" : "h-3.5 w-3.5")} aria-hidden="true" />
+      {cell.keyLabel && !occupied ? (
+        <span className="gw-glyph-glow inline-flex flex-col items-center justify-center leading-none text-yellow">
+          <KeyRound className={glyph} aria-hidden="true" />
           <span className="font-mono text-[8px] font-bold">{cell.keyLabel}</span>
         </span>
       ) : null}
 
       {/* Door closed / open */}
-      {isDoorClosed && !cell.hasPlayer && !cell.hasBlock ? (
-        <span className="inline-flex flex-col items-center justify-center rounded-[3px] bg-yellow/18 px-1 py-0.5 leading-none text-yellow">
+      {isDoorClosed && !occupied ? (
+        <span className="inline-flex flex-col items-center justify-center rounded-[3px] border border-yellow/45 bg-yellow/15 px-1 py-0.5 leading-none text-yellow">
           <Lock className={cn(compact ? "h-2.5 w-2.5" : "h-3 w-3")} aria-hidden="true" />
           <span className="font-mono text-[8px] font-bold uppercase">{cell.doorLabel}</span>
         </span>
       ) : null}
-      {isDoorOpen && !cell.hasPlayer && !cell.hasBlock ? (
-        <span className="inline-flex items-center justify-center text-ink-2/65">
+      {isDoorOpen && !occupied ? (
+        <span className="inline-flex items-center justify-center text-ink-2">
           <Unlock className={cn(compact ? "h-2.5 w-2.5" : "h-3 w-3")} aria-hidden="true" />
         </span>
       ) : null}
 
       {/* Empty floor center dot */}
-      {!isWall &&
-      !isIce &&
-      !isGoal &&
-      !isSpike &&
-      !cell.hasPlayer &&
-      !cell.hasBlock &&
+      {kind === "floor" &&
+      !occupied &&
       !cell.keyLabel &&
       !cell.doorLabel &&
       !cell.switchLabel &&
       !cell.bridgeLabel ? (
-        <span aria-hidden="true" className="h-1 w-1 rounded-full bg-border" />
+        <span aria-hidden="true" className="gw-floor-dot" />
       ) : null}
 
       {/* Pushable block */}
       {cell.hasBlock ? (
-        <span
-          className={cn(
-            "flex items-center justify-center rounded-[4px] border border-amber-900/45 bg-amber-700 font-mono font-bold text-white shadow-xs dark:border-amber-300/40 dark:bg-amber-600",
-            compact ? "h-[74%] w-[74%] text-[9px]" : "h-[76%] w-[76%] text-[10px]",
-          )}
-        >
-          B
-        </span>
+        <span className={cn("gw-block", compact ? "text-[9px]" : "text-[10px]")}>B</span>
       ) : null}
 
-      {/* Player token */}
+      {/* Player beacon */}
       {cell.hasPlayer ? (
-        <span
-          className={cn(
-            "flex items-center justify-center rounded-full border-2 font-mono font-bold shadow-sm transition-transform",
-            compact ? "h-[76%] w-[76%] text-[10px]" : "h-[78%] w-[78%] text-xs",
-            status === "won"
-              ? "border-emerald-200 bg-emerald-600 text-white dark:border-emerald-950 dark:bg-emerald-400 dark:text-neutral-950"
-              : status === "lost"
-                ? "border-red-200 bg-red text-white dark:border-red-950"
-                : "border-surface bg-foreground text-background",
-          )}
-        >
+        <span className={cn("gw-player", compact ? "text-[10px]" : "text-xs")} data-status={status}>
           {status === "lost" ? "×" : "@"}
         </span>
       ) : null}
@@ -391,16 +350,16 @@ function BuildBoard({
 
   return (
     <div
-      className={cn(
-        "flex flex-col rounded-[10px] border bg-card p-3 transition-colors sm:p-3.5",
+      className="gw-console"
+      data-state={
         frame.status === "won"
-          ? "border-emerald-600/45 dark:border-emerald-400/45"
+          ? "won"
           : frame.status === "lost"
-            ? "border-red/45"
+            ? "lost"
             : isWinningBuild
-              ? "border-yellow/45"
-              : "border-border",
-      )}
+              ? "winning"
+              : undefined
+      }
     >
       <div className="mb-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -429,10 +388,10 @@ function BuildBoard({
         </div>
       </div>
 
-      {/* Visual tile grid */}
-      <div className="my-auto flex items-center justify-center py-1">
+      {/* Visual tile grid on the console screen */}
+      <div className="gw-screen my-auto">
         <div
-          className="grid w-full max-w-[310px] gap-1"
+          className="grid w-full max-w-[310px] gap-[3px]"
           style={{ gridTemplateColumns: `repeat(${level.width}, minmax(0, 1fr))` }}
           role="grid"
           aria-label={`${buildLabel} level grid at step ${frame.step}`}
@@ -457,7 +416,7 @@ function BuildBoard({
       </div>
 
       {/* Telemetry bar */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2 font-mono text-[11px] text-ink-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[8px] border border-border bg-surface px-2.5 py-1.5 font-mono text-[10.5px] tracking-wide text-ink-2 shadow-[inset_0_1px_2px_rgb(0_0_0/0.15)]">
         <span className="num">
           STEP{" "}
           <strong className="text-ink">
@@ -497,9 +456,7 @@ function VerdictPill({ correct, label }: { correct: boolean; label: string }) {
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold",
-        correct
-          ? "border-emerald-600/30 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/30 dark:text-emerald-300"
-          : "border-red/35 bg-red-dim text-red",
+        correct ? "border-green/35 bg-green-dim text-green" : "border-red/35 bg-red-dim text-red",
       )}
     >
       {correct ? (
@@ -774,10 +731,10 @@ export function GameWitnessSimulator() {
                 type="button"
                 onClick={() => selectSample(idx)}
                 className={cn(
-                  "flex flex-col items-start gap-1 rounded-[8px] border px-2.5 py-2 text-left transition-all",
+                  "flex flex-col items-start gap-1 rounded-[10px] border px-2.5 py-2 text-left shadow-[var(--hl)] transition-all",
                   active
-                    ? "border-yellow bg-yellow-dim/75 shadow-xs"
-                    : "border-border bg-card hover:border-edge hover:bg-hover",
+                    ? "border-yellow bg-yellow-dim/75 shadow-[0_0_0_1px_var(--yellow),0_0_18px_-6px_var(--yellow)]"
+                    : "border-border bg-card hover:-translate-y-px hover:border-edge hover:bg-hover",
                 )}
               >
                 <div className="flex w-full items-center justify-between gap-1.5">
@@ -793,7 +750,9 @@ export function GameWitnessSimulator() {
                     aria-label={item.tunedOutput.correct ? "Tuned passed" : "Tuned missed"}
                     className={cn(
                       "h-2 w-2 shrink-0 rounded-full",
-                      item.tunedOutput.correct ? "bg-emerald-500" : "bg-red",
+                      item.tunedOutput.correct
+                        ? "bg-green shadow-[0_0_6px_var(--green)]"
+                        : "bg-red shadow-[0_0_6px_var(--red)]",
                     )}
                   />
                 </div>
@@ -824,7 +783,7 @@ export function GameWitnessSimulator() {
       </div>
 
       {/* Changed-Rule Banner */}
-      <div className="rounded-[10px] border border-border bg-card p-3 sm:p-3.5">
+      <div className="panel p-3 sm:p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-yellow-dim px-2 py-0.5 font-mono text-[11px] font-semibold text-yellow">
@@ -895,11 +854,7 @@ export function GameWitnessSimulator() {
 
       {/* Mode Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="inline-flex flex-wrap gap-1 rounded-[9px] border border-border bg-card p-1"
-          role="tablist"
-          aria-label="Replay source mode"
-        >
+        <div className="seg" role="tablist" aria-label="Replay source mode">
           {(
             [
               {
@@ -937,9 +892,9 @@ export function GameWitnessSimulator() {
                 aria-selected={active}
                 onClick={() => selectMode(tab.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-xs font-medium transition-colors",
+                  "inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-xs font-medium transition-colors",
                   active
-                    ? "bg-foreground text-background shadow-xs"
+                    ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
                     : "text-ink-2 hover:bg-hover hover:text-ink",
                 )}
               >
@@ -950,13 +905,11 @@ export function GameWitnessSimulator() {
                 <span
                   className={cn(
                     "rounded px-1 py-px font-mono text-[10px] font-semibold",
-                    active
-                      ? "bg-background/20 text-background"
-                      : tab.ok === true
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : tab.ok === false
-                          ? "bg-red-dim text-red"
-                          : "bg-blue-dim text-blue",
+                    tab.ok === true
+                      ? "bg-green-dim text-green"
+                      : tab.ok === false
+                        ? "bg-red-dim text-red"
+                        : "bg-blue-dim text-blue",
                   )}
                 >
                   {tab.badge}
@@ -1006,7 +959,7 @@ export function GameWitnessSimulator() {
       >
         {/* Special banner when model or reference answered "none" */}
         {mode !== "playtest" && activeGrade?.parsed.kind === "none" ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-emerald-600/30 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-green/35 bg-green-dim px-3 py-2.5 text-xs text-green">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
@@ -1021,7 +974,7 @@ export function GameWitnessSimulator() {
 
         {/* Playtest Controls Bar */}
         {mode === "playtest" ? (
-          <div className="rounded-[10px] border border-blue/35 bg-card p-3">
+          <div className="panel border-blue/40 p-3 shadow-[var(--hl),0_0_30px_-16px_var(--blue)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -1042,13 +995,13 @@ export function GameWitnessSimulator() {
 
               {/* D-pad + Wait + Undo + Reset + Declare None */}
               <div className="flex flex-wrap items-center gap-2.5">
-                <div className="grid grid-cols-3 gap-1" aria-label="Directional controls">
+                <div className="dpad" role="group" aria-label="Directional controls">
                   <span />
                   <button
                     type="button"
                     onClick={() => pushPlaytestAction("U")}
                     disabled={playtestStepIndex >= sample.limit}
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                    className="keycap"
                     title="Move Up (U / ↑ / W)"
                     aria-label="Move Up"
                   >
@@ -1059,7 +1012,7 @@ export function GameWitnessSimulator() {
                     type="button"
                     onClick={() => pushPlaytestAction("L")}
                     disabled={playtestStepIndex >= sample.limit}
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                    className="keycap"
                     title="Move Left (L / ← / A)"
                     aria-label="Move Left"
                   >
@@ -1069,7 +1022,7 @@ export function GameWitnessSimulator() {
                     type="button"
                     onClick={() => pushPlaytestAction("W")}
                     disabled={playtestStepIndex >= sample.limit}
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface font-mono text-[10px] font-semibold text-ink-2 transition-colors hover:border-edge hover:bg-hover hover:text-ink disabled:opacity-40"
+                    className="keycap font-mono text-[10px] font-semibold text-ink-2"
                     title="Wait (W / Space)"
                     aria-label="Wait one turn"
                   >
@@ -1079,7 +1032,7 @@ export function GameWitnessSimulator() {
                     type="button"
                     onClick={() => pushPlaytestAction("R")}
                     disabled={playtestStepIndex >= sample.limit}
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                    className="keycap"
                     title="Move Right (R / → / D)"
                     aria-label="Move Right"
                   >
@@ -1090,7 +1043,7 @@ export function GameWitnessSimulator() {
                     type="button"
                     onClick={() => pushPlaytestAction("D")}
                     disabled={playtestStepIndex >= sample.limit}
-                    className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                    className="keycap"
                     title="Move Down (D / ↓ / S)"
                     aria-label="Move Down"
                   >
@@ -1105,7 +1058,7 @@ export function GameWitnessSimulator() {
                       type="button"
                       onClick={undoPlaytestAction}
                       disabled={playtestActions.length === 0}
-                      className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] font-medium text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                      className="keycap h-8 px-2.5 font-mono text-[11px] font-medium"
                     >
                       <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Undo
@@ -1114,7 +1067,7 @@ export function GameWitnessSimulator() {
                       type="button"
                       onClick={resetPlaytest}
                       disabled={playtestActions.length === 0 && !playtestClaimNone}
-                      className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1.5 font-mono text-[11px] font-medium text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                      className="keycap h-8 px-2.5 font-mono text-[11px] font-medium"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                       Reset
@@ -1124,10 +1077,8 @@ export function GameWitnessSimulator() {
                     type="button"
                     onClick={() => setPlaytestClaimNone(true)}
                     className={cn(
-                      "inline-flex items-center justify-center gap-1 rounded-md border px-2.5 py-1.5 font-mono text-[11px] font-semibold transition-colors",
-                      playtestClaimNone
-                        ? "border-yellow bg-yellow-dim text-yellow"
-                        : "border-border bg-surface text-ink-2 hover:border-edge hover:bg-hover hover:text-ink",
+                      "keycap h-8 px-2.5 font-mono text-[11px] font-semibold",
+                      playtestClaimNone ? "is-active" : "text-ink-2",
                     )}
                   >
                     <Ban className="h-3 w-3" aria-hidden="true" />
@@ -1141,7 +1092,7 @@ export function GameWitnessSimulator() {
             <div className="mt-3 border-t border-border pt-2.5">
               {playtestGrade ? (
                 playtestGrade.correct ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-emerald-600/35 bg-emerald-500/12 px-2.5 py-2 text-xs text-emerald-800 dark:border-emerald-400/35 dark:text-emerald-200">
+                  <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-green/40 bg-green-dim px-2.5 py-2 text-xs text-green shadow-[0_0_20px_-8px_var(--green)]">
                     <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {playtestClaimNone ? (
                       <span>
@@ -1237,16 +1188,16 @@ export function GameWitnessSimulator() {
         {/* Live Divergence Banner */}
         <div
           className={cn(
-            "flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3 py-2 text-xs transition-colors",
-            currentDiffs.length > 0
-              ? "border-yellow/45 bg-yellow-dim/65 text-ink"
-              : "border-border bg-card text-ink-2",
+            "flex flex-wrap items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-xs transition-colors",
+            currentDiffs.length > 0 ? "gw-diverge text-ink" : "border-border bg-card text-ink-2",
           )}
+          aria-live="polite"
         >
           {currentDiffs.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-yellow px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--on-ours)]">
-                Divergence at step {activeReplay.firstDivergenceStep ?? currentStep}
+              <span className="gw-diverge-tag">
+                <span className="live-dot is-amber" aria-hidden="true" />
+                Divergence detected · step {activeReplay.firstDivergenceStep ?? currentStep}
               </span>
               <span className="font-mono text-[11.5px] text-ink">
                 {currentDiffs
@@ -1284,13 +1235,13 @@ export function GameWitnessSimulator() {
 
         {/* Playback Controls + Clickable Move Tape */}
         {activeReplay.actions.length > 0 ? (
-          <div className="space-y-2.5 rounded-[10px] border border-border bg-card p-3">
+          <div className="panel space-y-3 p-3">
             {mode !== "playtest" ? (
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={togglePlay}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-90"
+                  className="keycap is-amber h-8 px-3.5 text-xs font-semibold"
                 >
                   {isPlaying ? (
                     <>
@@ -1312,7 +1263,7 @@ export function GameWitnessSimulator() {
                     setStepIndex((s) => Math.max(0, s - 1));
                   }}
                   disabled={currentStep <= 0}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                  className="keycap h-8 w-8"
                   aria-label="Previous step"
                   title="Previous step"
                 >
@@ -1326,7 +1277,7 @@ export function GameWitnessSimulator() {
                     setStepIndex((s) => Math.min(maxStep, s + 1));
                   }}
                   disabled={currentStep >= maxStep}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                  className="keycap h-8 w-8"
                   aria-label="Next step"
                   title="Next step"
                 >
@@ -1340,7 +1291,7 @@ export function GameWitnessSimulator() {
                     setStepIndex(0);
                   }}
                   disabled={currentStep === 0}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-surface text-ink transition-colors hover:border-edge hover:bg-hover disabled:opacity-40"
+                  className="keycap h-8 w-8"
                   aria-label="Reset to step 0"
                   title="Reset"
                 >
@@ -1358,7 +1309,7 @@ export function GameWitnessSimulator() {
                       setStepIndex(Number(e.target.value));
                     }}
                     aria-label="Scrub replay step"
-                    className="h-1.5 w-full cursor-pointer accent-[var(--yellow)]"
+                    className="gw-range"
                   />
                   <span className="num shrink-0 font-mono text-xs font-medium text-ink">
                     {currentStep} / {maxStep}
@@ -1376,12 +1327,8 @@ export function GameWitnessSimulator() {
                   if (mode === "playtest") setPlaytestStepIndex(0);
                   else setStepIndex(0);
                 }}
-                className={cn(
-                  "rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-medium transition-colors",
-                  currentStep === 0
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border bg-surface text-ink-2 hover:border-edge hover:text-ink",
-                )}
+                className="gw-tape-btn"
+                data-state={currentStep === 0 ? "current" : undefined}
               >
                 Start
               </button>
@@ -1400,16 +1347,10 @@ export function GameWitnessSimulator() {
                       else setStepIndex(moveStep);
                     }}
                     title={`Step ${moveStep}: ${ACTION_NAMES[action] ?? action}${isFirstDiv ? " (first divergence)" : ""}`}
-                    className={cn(
-                      "relative inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors",
-                      isCurrent
-                        ? "border-yellow bg-yellow text-[var(--on-ours)] shadow-xs"
-                        : isFirstDiv
-                          ? "border-yellow/60 bg-yellow-dim text-yellow hover:bg-yellow/20"
-                          : isPast
-                            ? "border-border bg-raised text-ink hover:border-edge"
-                            : "border-border bg-surface text-ink-2 hover:border-edge hover:text-ink",
-                    )}
+                    className="gw-tape-btn"
+                    data-state={
+                      isCurrent ? "current" : isFirstDiv ? "div" : isPast ? "past" : undefined
+                    }
                   >
                     <span className="opacity-65">{moveStep}</span>
                     <span>{action}</span>
@@ -1424,25 +1365,25 @@ export function GameWitnessSimulator() {
         ) : null}
 
         {/* Tile Legend */}
-        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-[8px] border border-border bg-card/70 px-3 py-2 font-mono text-[11px] text-ink-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border border-border bg-surface px-3 py-2.5 font-mono text-[11px] text-ink-2">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-[9px] font-bold text-background">
-              @
+            <span className="gw-tile is-mini">
+              <span className="gw-player h-full w-full text-[8px]">@</span>
             </span>
             Player
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-yellow/60 bg-yellow-dim text-[9px] font-bold text-yellow">
+            <span className="gw-tile is-mini text-yellow" data-kind="goal">
               G
             </span>
             Goal
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-4 w-4 rounded-[3px] bg-neutral-800 dark:bg-neutral-700" />
+            <span className="gw-tile is-mini" data-kind="wall" />
             Wall
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <KeyRound className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
+            <KeyRound className="gw-glyph-glow h-3.5 w-3.5 text-yellow" aria-hidden="true" />
             Key (k)
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -1450,31 +1391,31 @@ export function GameWitnessSimulator() {
             Door (d)
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-blue/50 bg-blue-dim text-[9px] font-bold text-blue">
-              S
+            <span className="gw-tile is-mini">
+              <span className="gw-switch h-full w-full text-[8px]">S</span>
             </span>
             Switch
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-emerald-600/45 bg-emerald-500/20 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+            <span className="gw-tile is-mini text-green" data-kind="bridge-up">
               =
             </span>
             Bridge up/down
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-sky-400/60 bg-sky-100 text-[10px] font-bold text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-              *
+            <span className="gw-tile is-mini" data-kind="ice">
+              <Snowflake className="relative h-2.5 w-2.5 text-blue" aria-hidden="true" />
             </span>
             Ice
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] bg-amber-700 text-[9px] font-bold text-white">
-              B
+            <span className="gw-tile is-mini">
+              <span className="gw-block h-full w-full text-[8px]">B</span>
             </span>
             Block
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-[3px] border border-red/50 bg-red-dim text-[10px] font-bold text-red">
+            <span className="gw-tile is-mini text-red" data-kind="spike">
               ^
             </span>
             Spikes
@@ -1482,11 +1423,11 @@ export function GameWitnessSimulator() {
         </div>
 
         {/* Verbatim Model Output & Verifier Inspection Panel */}
-        <div className="rounded-[10px] border border-border bg-card">
+        <div className="panel">
           <button
             type="button"
             onClick={() => setShowRawDrawer((v) => !v)}
-            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-ink transition-colors hover:bg-hover/60"
+            className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[14px] px-3 py-2.5 text-left text-xs font-medium text-ink transition-colors hover:bg-hover/60"
             aria-expanded={showRawDrawer}
           >
             <span className="inline-flex items-center gap-1.5">

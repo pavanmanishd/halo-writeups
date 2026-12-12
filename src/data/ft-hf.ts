@@ -40,11 +40,11 @@ export const ftHf: FtEntry = {
   slug: "ft-hf",
   track: "post-training",
   plainWords: [
-    "When a game studio patches a mechanic, QA needs a concrete input that behaves differently between the old build and the new one. A key sequence that wins under exactly one build is called a witness. Here a deterministic simulator replays every reply under both rule sets, so every score is verified by execution rather than judged by another model.",
+    "Ship a mechanic patch in a game and QA immediately faces a hard question: which exact player input behaves differently between the old build and the new one? A key sequence that wins under one build and fails under the other is a regression witness. Finding it requires simulating two rule sets in parallel — something base Qwen3-4B scores a flat 0.000 on. Here a deterministic simulator replays every model reply under both builds against exact BFS ground truth, so execution itself is the grader and no judge model ever enters the loop.",
   ],
   title: "Qwen3-4B writes game-patch regression tests (0.0% → 77.8%)",
   summary:
-    "Given a tile-game map and two rule builds differing in one mechanic, a LoRA on Qwen3-4B writes a key sequence that wins under one build only, or answers none when no separating play exists within the move limit. Every answer is verified by replaying it in a deterministic simulator against exact BFS ground truth. On unseen mechanic combinations and an unseen spiral topology (3 seeds × 200 items), score rises from 0.000 to 0.778 (0.600 witness, 0.957 none), beating a privileged 128-trial simulator search (0.600) by 3× on witnesses with zero semantic forgetting.",
+    "Given an ASCII tile map and two game builds differing in one mechanic, a 2-epoch LoRA on Qwen3-4B emits a key sequence that wins under exactly one build — or answers `none` when no separating play exists within the move limit. Every reply replays inside a deterministic two-build simulator checked against exact product-state BFS. On unseen mechanic combinations and an unseen spiral topology (3 seeds × 200 items), score climbs from 0.000 to 0.778 (0.600 witness, 0.957 `none`), beating a privileged 128-trial simulator search (0.600) by 3× on witnesses with zero semantic forgetting.",
   baseModel: "Qwen/Qwen3-4B-Instruct-2507",
   baseModelRevision: "cdbee75f",
   model: {
@@ -71,7 +71,7 @@ export const ftHf: FtEntry = {
   buckets: {
     title: "Witness accuracy by changed mechanic",
     caption:
-      "Pooled over three seeds (about 50 witness items per mechanic) on mechanic combinations never seen in training. Base Qwen3-4B scores 0.000 across all six mechanics. Weakest mechanics require multi-step object tracking: pushing a line of blocks together (0.314) or timing a switch that flips on leaving its tile (0.314).",
+      "Pooled over three seeds (about 50 witness items per mechanic) on mechanic combinations never seen in training. Base Qwen3-4B scores 0.000 on all six. Accuracy tracks state-coupling depth: single-rule mechanics clear 0.90 (`goals` 0.917, `ice` 0.902), while multi-step object tracking — pushing a chain of `blocks` together (0.314) or timing a `bridges` switch that flips on exit (0.314) — remains the hardest slice.",
     unit: "accuracy",
     rows: [
       { label: "goals", base: 0.0, ours: 0.917 },
@@ -85,7 +85,7 @@ export const ftHf: FtEntry = {
   comparison: {
     title: "Model vs. simulator search and exact solver",
     caption:
-      "Score is the mean of witness accuracy and none accuracy across 3 seeds × 200 held-out items (greedy decoding). Always none and random search never read the rules; random search is privileged, executing 128 random rollouts on the real simulator and defaulting to none when no rollout separates the builds. The exact BFS solver searches the formal rules directly and defines the 1.000 ceiling.",
+      "Headline score is the mean of witness accuracy and `none` accuracy across 3 seeds × 200 held-out items (greedy decoding). `Always none` and random search ignore the rule text; random search gets privileged access to execute 128 random rollouts on the live simulator and falls back to `none` when no rollout separates the builds. Even without executing a single trial, our 4B adapter finds 3× as many witnesses (0.600 vs. 0.200). The exact BFS solver searches the formal transition system directly and sets the 1.000 ceiling.",
     columns: ["Method", "Witness", "none", "Score"],
     rows: [
       { cells: ["Qwen3-4B-Instruct-2507, base", "0.000", "0.000", "0.000"] },
@@ -98,7 +98,7 @@ export const ftHf: FtEntry = {
   generalCheck: {
     title: "General capability",
     caption:
-      'Zero semantic forgetting. On a 40-prompt deterministic check (8 prompts per area, greedy, 1× RTX 6000 PRO), four of five areas match identically (39/40 base vs. 38/40 adapter). The sole difference is one shell prompt asking to list Python files: base answered "ls *.py", while the adapter answered "find . -type f -name \\"*.py\\" | sort", a valid command rejected by a strict ls regex. On the verbatim 30-prompt suite shared with ft-mistral, both base and adapter score 0.633 (19/30).',
+      'Zero semantic forgetting. Across a 40-prompt deterministic check (8 prompts per area, greedy, 1× RTX 6000 PRO), four of five areas match base Qwen3-4B score for score (39/40 base vs. 38/40 adapter). The sole delta is one shell prompt asking to list Python files: base answered `"ls *.py"`, while the adapter answered `"find . -type f -name \\"*.py\\" | sort"` — a valid command tripped by a strict `ls` regex. On the verbatim 30-prompt suite shared with `ft-mistral`, both base and adapter land at 0.633 (19/30).',
     before: 0.975,
     after: 0.95,
     items: ["Code", "Instruction following", "Knowledge", "Math", "Tool use"],
@@ -109,7 +109,7 @@ export const ftHf: FtEntry = {
       { label: "Math", prompts: 8, before: 7 / 8, after: 7 / 8 },
       { label: "Tool use", prompts: 8, before: 1.0, after: 7 / 8 },
     ],
-    note: "Measured with competition/game/game/general_check.py on competition/game/data/general_check.jsonl (invoked via eval.py --general-check; 79.4 s total on 1× RTX 6000 PRO).",
+    note: "Measured with `competition/game/game/general_check.py` on `competition/game/data/general_check.jsonl` (invoked via `eval.py --general-check`; 79.4 s total on 1× RTX 6000 PRO).",
   },
   data: [
     {
@@ -191,26 +191,26 @@ Replay trace (Build A keeps key k; Build B spends key k on first door):
   Moves 6-8 (L L L): Build A steps onto goal G at (5,1) and wins; Build B never leaves (5,5).`,
   },
   method: [
-    "Halo SFT on 1× H100: 2 epochs over 8,000 rows, effective batch 32 (batch 8 × 4 gradient accumulation), 500 optimizer steps in 1,003 seconds. Final training loss 0.246.",
-    "LoRA r64, alpha 128 on q, k, v, and o attention projections plus gate, up, and down MLP projections. Base model pinned to revision cdbee75f.",
-    "Learning rate 1e-4 cosine, 32 warm-up steps, fused AdamW, gradient clipping 1.0, gradient checkpointing, SDPA attention, max length 2,048 (unpacked), seed 42 (model and data). Loss covers the answer line only.",
-    "A 1-epoch pilot (250 steps, 506 s training) scored 0.690 (witness 0.410, none 0.970, 0.000 format errors), solving 0.000 of bridges items and 0.060 of blocks items. Adding the second epoch lifted both to 0.314.",
-    "Contract sanity check before training: an initial prompt ('A: <moves> / B: <moves> / none') caused base Qwen3-4B to echo placeholders (0.620 unparseable; 58/59 parsed witnesses resolved neither build). Switching to the single-line format cut base format errors to 0.015 while score stayed 0.000, proving the baseline zero is a reasoning failure rather than a formatting artifact.",
+    "Halo SFT on 1× H100: 2 epochs over 8,000 rows, effective batch 32 (batch 8 × 4 gradient accumulation), 500 optimizer steps in 1,003 seconds (~16.7 minutes). Final training loss 0.246.",
+    "LoRA r64, alpha 128 on `q`, `k`, `v`, `o` attention projections plus `gate`, `up`, `down` MLP projections, pinned to base model revision `cdbee75f`.",
+    "Cosine schedule peaking at 1e-4 with 32 warm-up steps, fused AdamW, gradient clipping at 1.0, gradient checkpointing, SDPA attention, max length 2,048 (unpacked), seed 42 (model and data). Loss supervises the single answer line only.",
+    "Before training, we ruled out a formatting mirage. An initial prompt (`A: <moves> / B: <moves> / none`) caused base Qwen3-4B to echo placeholders (0.620 unparseable; 58/59 parsed witnesses resolved neither build). Tightening to the shipped single-line contract cut base format errors from 0.620 to 0.015, yet score remained 0.000 — confirming the baseline zero is pure reasoning failure.",
+    "A 1-epoch pilot (250 steps, 506 s training) jumped to 0.690 (0.410 witness, 0.970 `none`, 0.000 format errors) but stalled on multi-step state tracking: 0.000 on `bridges` and 0.060 on `blocks`. Running the second epoch broke through both walls to 0.314.",
   ],
   results: [
-    "Per seed, the adapter scores 0.775, 0.750, and 0.810 (mean 0.778) with 0.000 format errors, so every miss is a syntactically valid reply that fails to separate the builds or a wrong none.",
-    "Valid witnesses average +0.067 excess moves over BFS optimal pooled (+0.065 mean across seeds). Prompts request the shortest witness, while the verifier accepts any separating sequence within the move limit and reports excess length.",
-    "On the unseen spiral layout, witness accuracy reaches 0.663, higher than on the familiar open layout (0.457; ice chamber 0.902). Misses therefore come from novel mechanic interactions rather than unfamiliar map geometry.",
-    "None accuracy is 0.992 when both builds can win (equivalent) and 0.738 when neither can win within the move limit (unreachable, 1/7 or 14.3% of training none items).",
-    "Base Qwen3-4B never outputs none (0.000 none accuracy), and none of its proposed witnesses separate the builds on replay (0.000 witness accuracy).",
+    "Across three independently generated 200-item eval splits, the adapter scores 0.775, 0.750, and 0.810 (mean 0.778) with 0.000 format errors — every miss is a syntactically valid play that fails to separate the builds or a miscalled `none`.",
+    "Valid witnesses sit almost on the BFS floor: +0.067 excess moves pooled (+0.065 mean across seeds). Prompts request the shortest separating sequence, while the verifier accepts any separating play within the move limit and tracks excess length.",
+    "Geometry is not the bottleneck. On the unseen `spiral` layout, witness accuracy reaches 0.663 — higher than on the familiar `open` layout (0.457; `ice` chamber 0.902). Misses track novel mechanic interactions rather than unfamiliar map shapes.",
+    "On `none` items, accuracy reaches 0.992 when both builds can win (`equivalent`) and 0.738 when neither can win inside the move limit (`unreachable`, 1/7 or 14.3% of training `none` items).",
+    "Base Qwen3-4B stays flat at 0.000 across both halves: it never predicts `none` (0.000 `none` accuracy), and not one of its proposed key sequences separates the two builds on replay (0.000 witness accuracy).",
   ],
   extraSections: [
     {
       title: "The task",
       paragraphs: [
-        "When a game team patches a mechanic, QA needs to know whether any level plays differently and which exact input demonstrates the regression. Writing that test manually requires mentally simulating two rule sets in parallel. A model trained for this turns a patch diff into a runnable regression test: replay the sequence under old and new builds, and their win outcomes must diverge.",
-        "Levels are rectangular grids of floor, walls, ice, goals, and spikes overlaid with keys/doors, switches/bridges, pushable blocks, and the player. Each cell prints as two characters (terrain first, object second). Every item pairs two rule lists agreeing on five mechanics and differing on one, and requests a one-line reply naming the winning build and presses, or none.",
-        "Each mechanic has two variants, assigned randomly between Build A and Build B on every item so the model cannot assume Build A always holds the original behavior.",
+        "When a studio patches a game mechanic, QA needs to know whether any level changed behavior and which exact player input exposes the regression. Writing that test by hand means mentally simulating two physics engines in lockstep. A model trained on this task converts a rule diff directly into a runnable regression test: replay the sequence on old and new builds, and their win outcomes diverge.",
+        "Levels are rectangular ASCII grids of floor, walls, ice, goals, and spikes overlaid with keys/doors, switches/bridges, pushable blocks, and the player, printed as two-character cells (terrain first, object second). Each item supplies two rule sets that agree on five mechanics and differ on one, asking for a single line naming the winning build and presses — or `none`.",
+        "Each mechanic has two variants assigned at random between Build A and Build B on every item, preventing the model from assuming Build A always holds the original rule.",
       ],
       table: {
         caption: "The six mechanics and their two rule variants.",
@@ -236,32 +236,32 @@ Replay trace (Build A keeps key k; Build B spends key k on first door):
     {
       title: "How an answer is graded",
       paragraphs: [
-        "The parser strips markdown fences and bold markers, scans from the last non-empty line upward, drops an optional 'answer:' prefix, and accepts 'none' or a build label followed by moves (single letters, words like 'up', or arrow symbols).",
-        "A witness is correct when it names one build, stays within the move limit, wins under the named build on replay, and does not win under the other. A none answer is correct when exact BFS certifies no witness exists within the limit. Headline score is the mean of witness accuracy and none accuracy per seed, averaged across 3 seeds.",
-        "Witness items have optimal length 3 to 11 presses, with move limit set to optimal + 0, 1, or 2 (capped at 14). None items split into equivalent (both builds can win, but no sequence within the limit separates them) and unreachable (neither build can win within a 7–9 move limit; forced on every seventh none item).",
+        "The parser strips markdown fences and bold markers, scans upward from the last non-empty line, drops an optional `answer:` prefix, and accepts `none` or a build label followed by moves (single letters, words like `up`, or arrow symbols).",
+        "A witness passes only if it names one build, fits inside the move limit, wins on replay under the named build, and fails to win under the other. A `none` reply passes only when exact BFS certifies that no separating sequence exists inside the limit. Headline score is the mean of witness accuracy and `none` accuracy per seed, averaged over 3 seeds.",
+        "Witness items have optimal length 3 to 11 presses, with move limit set to optimal + 0, 1, or 2 (capped at 14). `none` items divide into `equivalent` (both builds can win, yet no play within the limit separates them) and `unreachable` (neither build can win inside a 7–9 move limit; forced on every seventh `none` item).",
       ],
     },
     {
       title: "How the items are made",
       paragraphs: [
-        "Generation is deterministic from a seed. For each item, the generator chooses a mechanic combination containing the changed mechanic, places a mechanic-specific case plus decoys on the chosen topology, and rejects maps unless the exact target feature set is present. Unchanged mechanics receive shared random variants.",
-        "Exact labels come from BFS over product states (Build A state, Build B state) with identical actions applied to both. The shallowest depth where exactly one build wins yields the shortest witness; exhausting the search up to the limit certifies none (items hitting the 2-million-node cap are discarded rather than labeled).",
-        "Every stored label is re-checked by an independent search and replay, and duplicates are eliminated using a canonical key invariant to all 8 grid rotations/reflections, symbol renamings, and Build A/B swaps. The game package includes 91 unit tests covering transition semantics, BFS vs. brute-force enumeration, canonical invariance, and the general-capability check.",
-        "Training rows pair the rendered prompt with its certified answer. Evaluation renders prompts via the exact same code, ensuring token-identical prefixes across all 8,000 training rows and 600 eval items.",
+        "Every item generates deterministically from a seed: pick a mechanic combination containing the changed mechanic, place a mechanic-specific test motif plus decoys on the chosen topology, assign shared random variants to unchanged mechanics, and reject any map missing the exact target feature set.",
+        "Ground-truth labels come from exact BFS over the product state space `(Build A state, Build B state)` with identical actions applied to both builds simultaneously. The shallowest depth where exactly one build wins gives the shortest witness; exhausting the search to the move limit certifies `none`. Any map hitting the 2-million-node cap is discarded rather than approximated.",
+        "Every stored label is re-checked by an independent search and replay. Canonical hashing eliminates duplicates across all 8 grid rotations/reflections, symbol renamings, and Build A/B swaps. The `competition/game/` package carries 91 unit tests verifying transition semantics, BFS against brute-force enumeration, canonical invariance, and the general-capability suite.",
+        "Training and evaluation render prompts through the exact same formatter, guaranteeing token-identical prompt prefixes across all 8,000 training rows and 600 eval items.",
       ],
     },
     {
       title: "Where it fails",
       paragraphs: [
-        "By held-out mechanic combination, witness accuracy is 0.522 on (blocks, goals, hazards), 0.575 on (bridges, goals, hazards, keys), and 0.678 on (bridges, goals, ice, keys).",
-        "False witness predictions on none items concentrate on bridges (0.863 none accuracy) and keys (0.882); all other four mechanics reach 1.000 none accuracy. Both bridges and keys require tracking delayed state changes across multiple steps (reaching a second door or crossing a bridge after toggling a switch).",
-        "Every ice item uses the ice chamber layout in both training and eval, which helps explain why ice reaches 0.902 witness accuracy even inside held-out mechanic combinations.",
+        "Split by held-out mechanic combination, witness accuracy lands at 0.522 on `(blocks, goals, hazards)`, 0.575 on `(bridges, goals, hazards, keys)`, and 0.678 on `(bridges, goals, ice, keys)`.",
+        "False witness predictions on `none` items cluster almost exclusively on `bridges` (0.863 `none` accuracy) and `keys` (0.882); the other four mechanics all hit 1.000 `none` accuracy. Both failures share the same root cause: tracking delayed state changes across several steps (reaching a second door after spending a key, or crossing a bridge after stepping off a delayed switch).",
+        "Every `ice` item uses the `ice chamber` layout in both training and eval, which helps explain why `ice` reaches 0.902 witness accuracy even inside held-out mechanic combinations.",
       ],
     },
     {
       title: "Offline GRPO pipeline (built, not run)",
       paragraphs: [
-        "An offline GRPO stage is implemented and ready to run, with 2,000 prompts × 4 completions built (reward 1.0 for exact/optimal answers, max(0.5, 0.95 − 0.1 × excess moves) for valid longer witnesses, and 0.0 otherwise). Because those candidate groups were generated from solver mutations rather than on-policy model rollouts, we left that stage unrun; generating on-policy samples from the SFT checkpoint is the next lever.",
+        "An offline GRPO stage sits ready in the repo with 2,000 prompts × 4 completions (1.0 reward for exact/optimal answers, `max(0.5, 0.95 − 0.1 × excess moves)` for valid longer witnesses, 0.0 otherwise). We intentionally left it unrun because those candidate groups were constructed from solver mutations rather than on-policy rollouts from the SFT checkpoint; sampling genuine on-policy model rollouts is the next clean lever.",
       ],
     },
   ],
@@ -314,9 +314,9 @@ python competition/game/dataset.py sft --items competition/game/data/train_items
     "Software: Halo, PEFT, transformers.",
   ],
   limits: [
-    "Multi-object interacting mechanics remain the hardest slice: 0.314 witness accuracy when blocks or bridges change.",
-    "None answers are certified up to each item's move limit (3 to 14 moves), not over unbounded horizons.",
-    "Eval holds out mechanic combinations and the spiral topology, while open also appears in training and ice items always use the ice chamber.",
-    "The simulator is small and formally specified; applying this approach to a production game requires expressing its relevant mechanics in a replayable rule model.",
+    "Coupled multi-object mechanics remain the hardest slice: 0.314 witness accuracy when `blocks` or `bridges` change.",
+    "`none` answers are certified strictly up to each item's move limit (3 to 14 moves), not over unbounded horizons.",
+    "Eval holds out mechanic combinations and the `spiral` topology, while `open` also appears in training and `ice` items always use the `ice chamber`.",
+    "The simulator is compact and formally specified; porting this workflow to a production game requires exposing its relevant mechanics in a deterministic, replayable rule model.",
   ],
 };

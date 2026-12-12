@@ -10,18 +10,18 @@ export const optMistral: OptEntry = {
   slug: "opt-mistral",
   track: "optimization",
   plainWords: [
-    "Before a model trains, its raw text has to be read from disk, turned into token numbers, packed into 4,096-token training rows, and saved back to disk. This row times all four steps on 16 CPUs over 100,000 web documents using Mistral Small 4's tokenizer.",
-    "The base code copied the file to a cache, ran Python setup for a 17 MB tokenizer, passed documents one at a time across 16 separate processes, made a second pass to filter them, hashed the whole dataset on a single CPU core, and packed sequences in Python. We replaced that whole chain with one multi-threaded C engine compiled on import with no external tokenizer libraries. Every stage runs in parallel directly in memory, producing bit-identical output 35.43 times faster.",
+    "Before training touches a GPU, raw text has to be read from disk, converted into token IDs, packed into 4,096-token rows, and written back to disk. This benchmark times all four stages on 16 CPUs over 100,000 web documents using Mistral Small 4's tokenizer.",
+    "Stock Halo treated that pipeline as a chain of Python glue: copying Parquet into a cache shard, parsing a 17 MB tokenizer in Python, shipping documents one at a time across 16 processes, running a second full pass to filter rejects, hashing hundreds of megabytes on a single core, and packing sequences in Python. We replaced the entire chain with one zero-dependency C11+pthreads engine compiled on import. Every stage now executes in parallel directly over memory-mapped buffers, producing bit-identical packed rows 35.43 times faster.",
   ],
   abstract: [
     cpuBaseAbstract("data-processing"),
-    "On Mistral Small 4's 17 MB tokenizer (1,000 special tokens), the base bake takes 69.59 s (1,436.9 rows/s, 654.1 CPU-seconds): 6.03 s loading, 43.77 s in the per-document map, 14.30 s in the filter pass, 4.85 s packing, and 0.61 s writing, plus single-threaded IPC+xxhash fingerprinting stalls over 365–418 MB Arrow tables.",
-    "We replace all four stages with a single stdlib/POSIX C11+pthreads shared library (parquet.c, bpe.c, pack.c) compiled once per process import with gcc -O2 and zero external tokenizer or Rust crates. Loads drop 17.0x (6.030 → 0.354 s), tokenize + filter drops 51.4x (58.075 → 1.129 s), BFD packing drops 31.7x (4.852 → 0.153 s), and Arrow streaming drops 1.9x (0.612 → 0.327 s). Total bake time falls from 69.59 s to 1.96 s (50,916.5 rows/s, 35.434x), whole-launch wall time falls from 100.5 s to 37.3 s (2.69x), and all 22,345 packed rows (91,192,682 tokens) match bit-for-bit.",
+    "With Mistral Small 4's 17 MB tokenizer (1,000 special tokens), stock Halo burns 69.59 s and 654.1 CPU-seconds at 1,436.9 rows/s: 6.03 s loading, 43.77 s in the per-document map, 14.30 s in a separate filter pass, 4.85 s packing, and 0.61 s writing — punctuated by single-core IPC+xxhash fingerprinting stalls over 365–418 MB Arrow tables.",
+    "We tear out every Python/Arrow serialization boundary and replace all four stages with one stdlib/POSIX C11+pthreads shared library (`parquet.c`, `bpe.c`, `pack.c`), compiled once per import with `gcc -O2` and zero external tokenizer or Rust crates. Overlapped mmap Parquet + tokenizer load drops 17.0x (6.030 → 0.354 s), work-stealing C11 BPE with L2 `HotSlot` caches collapses tokenize + filter 51.4x (58.075 → 1.129 s), parallel BFD packing drops 31.7x (4.852 → 0.153 s), and direct Arrow streaming cuts writes 1.9x (0.612 → 0.327 s). Total bake time falls from 69.59 s to 1.96 s (50,916.5 rows/s, 35.434x), CPU work drops 55.4x (654.1 → 11.8 CPU-seconds), whole-launch wall time drops from 100.5 s to 37.3 s (2.69x), and all 22,345 packed rows (91,192,682 tokens) match bit-for-bit.",
   ],
   inShort: [
-    "The base burned 69.59 s (654.1 CPU-seconds) across datasets cache copies, Python AutoTokenizer setup, 16-process per-document map + filter passes, single-core table fingerprinting, and Python packing.",
-    "One original stdlib/POSIX C11+pthreads engine (zero external tokenizer crates) handles parallel Parquet decode, mmap tokenizer load, work-stealing BPE encoding with per-thread L2 hot caches, and parallel BFD packing over zero-copy Arrow buffers, with deterministic Dataset fingerprints eliminating single-core hashing stalls.",
-    "Data processing runs 35.43x faster (69.59 → 1.96 s; whole launch 100.5 → 37.3 s) with bit-identical digests; the exact same commit also hits 36.88x on Inkling-2-Small data-processing and 44.47x on Mistral Small 4 tokenization.",
+    "Stock Halo burned 69.59 s (654.1 CPU-seconds) across `datasets` cache copies, 17 MB Python `AutoTokenizer` parsing, 16-process per-document IPC, a second filter pass, single-core table fingerprinting, and Python BFD packing.",
+    "One original stdlib/POSIX C11+pthreads engine (zero external crates) handles parallel Snappy/PLAIN/RLE Parquet mmap, zero-`AutoTokenizer` mmap vocab loading, 64-block work-stealing BPE with per-thread L2 `HotSlot[32768]` caches, and parallel BFD packing straight into zero-copy Arrow buffers.",
+    "Data processing accelerates 35.43x (69.59 → 1.96 s, 55.4x less CPU time, whole launch 100.5 → 37.3 s) with bit-identical digests — and the exact same commit reaches 36.88x on Inkling-2-Small data processing and 44.47x on Mistral Small 4 tokenization.",
   ],
   kpis: [
     {
@@ -109,7 +109,7 @@ export const optMistral: OptEntry = {
   category: "data-processing",
   hardware: "16 pinned CPUs",
   summary:
-    "One original stdlib/POSIX C11+pthreads engine replaces every stage of offline raw-text preparation — Parquet decode, mmap BPE, BFD packing, and Arrow streaming — cutting Mistral Small 4 data processing from 69.59 s to 1.96 s (35.43x) with bit-identical output.",
+    "Python, Arrow copies, 16-process IPC, and single-core xxhash stalls turned 100,000 FineWeb-Edu documents into a 69.59 s slog. One zero-dependency C11+pthreads engine — mmap Parquet, mmap BPE with L2 `HotSlot` caches, and parallel BFD packing — cuts the bake to 1.96 s (35.43x, 55.4x less CPU-time), bit-identical.",
   unit: "rows/s",
   pointNoun: "sample",
   branch: "opt-mistral-stack",
@@ -180,37 +180,37 @@ export const optMistral: OptEntry = {
   changes: [
     {
       what: "Parallel C11 Snappy/PLAIN/RLE Parquet reader overlapped with tokenizer load",
-      why: "Loading the 285 MB sample through datasets and PyArrow cost 6.03 s on the base because datasets copied into a cache file and decoded string pages with limited parallelism.",
-      how: "halo/data/pipeline/native_parquet.py and halo/data/sources/sample_prefetch.py mmap the Parquet file, scan Thrift page headers once, and decode Snappy/uncompressed PLAIN and RLE_DICTIONARY string pages across POSIX threads with 64-block dynamic work-stealing straight into zero-copy Arrow StringArray / LargeStringArray buffers while the tokenizer loads.",
+      why: "Loading the 285 MB Parquet sample through `datasets` and PyArrow cost 6.03 s on the base because `datasets` copied bytes into a cache shard and decoded string pages with limited parallelism.",
+      how: "`halo/data/pipeline/native_parquet.py` and `halo/data/sources/sample_prefetch.py` mmap the Parquet file directly, scan Thrift page headers once, and decode Snappy/uncompressed PLAIN and RLE_DICTIONARY string pages across POSIX threads with 64-block dynamic work-stealing straight into zero-copy Arrow `StringArray` / `LargeStringArray` buffers while the tokenizer loads concurrently.",
       numerics:
         "None: bit-identical UTF-8 strings; unsupported codecs or schemas fail closed to PyArrow.",
-      effect: "Combined load stage drops from 6.030 s to 0.354 s (17.0x faster).",
+      effect: "Combined load stage drops 17.0x: 6.030 → 0.354 s.",
     },
     {
       what: "Zero-AutoTokenizer mmap proxy (FastTextTokenizerProxy)",
-      why: "AutoTokenizer.from_pretrained parses Mistral Small 4's 17 MB tokenizer.json (with 1,000 special tokens) in Python before the backend parses it again, dominating short bakes.",
-      how: "halo/data/preprocessed/fast_text_tokenizer.py mmaps tokenizer.json directly into our C11 vocabulary and merge structures without blocking on AutoTokenizer, lazily materializing the Hugging Face object only if a caller requests HF-only attributes such as backend_tokenizer.",
+      why: "`AutoTokenizer.from_pretrained` parses Mistral Small 4's 17 MB `tokenizer.json` (1,000 special tokens) in Python before the backend parses it all over again — dominating sub-2-second bakes.",
+      how: "`halo/data/preprocessed/fast_text_tokenizer.py` mmaps `tokenizer.json` directly into our C11 vocabulary and merge tables without touching `AutoTokenizer`, lazily instantiating the Hugging Face object only if a caller accesses HF-only attributes such as `backend_tokenizer`.",
       numerics:
-        "None: tokenizer_sha256, special-token handling and token IDs match Hugging Face exactly; custom auto_map or non-BPE tokenizers fall back cleanly.",
+        "None: `tokenizer_sha256`, special-token boundaries, and token IDs match Hugging Face bit-for-bit; custom `auto_map` or non-BPE tokenizers fall back cleanly.",
       effect:
-        "Eliminates the multi-second Python tokenizer startup stall and brings total load time down to 0.354 s.",
+        "Kills the multi-second Python tokenizer startup stall and brings the entire load stage down to 0.354 s.",
     },
     {
       what: "Original parallel C11+pthreads BPE engine (native_bpe.py)",
-      why: "Base tokenization spent 43.77 s in a 16-process Python dataset map and 14.30 s in a second filter pass, paying per-document IPC, Python list allocation and Arrow conversion over 91.2M tokens.",
-      how: "halo/data/pipeline/native_bpe.py compiles a single stdlib/POSIX C11 shared library once per process import (native_compile.py, via mkdtemp + gcc -O2 + dlopen + immediate unlink) with zero external crates. Threads process multi-chunk Arrow UTF-8 buffers with 64-block dynamic work-stealing, per-thread L2-resident 12-byte inline HotSlot[32768] caches, expanded ASCII pre-tokenizer fast paths, sparse zero-copy NFC overrides, and direct zero-copy list<int32> Arrow output while dropping empty/rejected rows inline.",
+      why: "Base tokenization spent 43.77 s in a 16-process Python `dataset.map` and 14.30 s in a second filter pass, paying per-document IPC, Python list allocation, and Arrow conversion across 91.2M tokens.",
+      how: "`halo/data/pipeline/native_bpe.py` compiles one stdlib/POSIX C11 shared library on process import (`native_compile.py`: `mkdtemp` + `gcc -O2` + `dlopen` + immediate `unlink`) with zero external crates. Worker threads consume multi-chunk Arrow UTF-8 buffers via 64-block dynamic work-stealing, look up frequent words in per-thread L2-resident 12-byte inline `HotSlot[32768]` tables, run expanded ASCII pre-tokenizer fast paths with sparse zero-copy NFC overrides, drop empty/rejected rows inline, and emit zero-copy `list<int32>` Arrow arrays.",
       numerics:
-        "None: bit-identical token IDs across Tekken (Mistral), o200k (gpt-oss), Qwen/cl100k+NFC (Inkling) and Gemma SentencePiece BPE families; fails closed on unsupported tokenizer configs.",
-      effect: "Tokenize + filter drops from 58.075 s to 1.129 s (51.4x faster).",
+        "None: bit-identical token IDs across Tekken (Mistral), o200k (gpt-oss), Qwen/cl100k+NFC (Inkling), and Gemma SentencePiece BPE families; fails closed on unsupported configs.",
+      effect: "Tokenize + filter collapses 51.4x: 58.075 → 1.129 s.",
     },
     {
       what: "Parallel C11 BFD packer, deterministic Dataset fingerprints and direct Arrow IPC write",
-      why: "Base packing took 4.85 s in Python per-1,000-row maps, Dataset(table) serialized 365–418 MB Arrow tables on a single CPU core for xxhash fingerprinting, and save_to_disk added sharding overhead.",
-      how: "halo/data/pipeline/native_pack.py implements bit-identical TRL _pack_bfd packing per 1,000-row unit in parallel C11; coordinated_map.py, tokenization.py and preparation.py pass deterministic fingerprint= values to Dataset(...) to eliminate single-core IPC+xxhash stalls and stream unsharded plain Arrow splits directly via pyarrow.ipc.new_stream.",
+      why: "Base packing burned 4.85 s in Python per-1,000-row maps, `Dataset(table)` serialized 365–418 MB Arrow tables on a single CPU core just to compute an xxhash fingerprint, and `save_to_disk` added sharding overhead.",
+      how: "`halo/data/pipeline/native_pack.py` ports TRL's `_pack_bfd` per 1,000-row unit straight into parallel C11. Upstream in `coordinated_map.py`, `tokenization.py`, and `preparation.py`, deterministic `fingerprint=` keys bypass single-core IPC+xxhash serialization, and unsharded plain Arrow splits stream directly to disk via `pyarrow.ipc.new_stream`.",
       numerics:
-        "None: produces identical 1,000-row unit boundaries, packed input_ids, seq_lengths and content_sha256.",
+        "None: preserves exact 1,000-row unit boundaries, packed `input_ids`, `seq_lengths`, and `content_sha256`.",
       effect:
-        "Packing drops from 4.852 s to 0.153 s (31.7x faster) and final write drops from 0.612 s to 0.327 s (1.9x faster).",
+        "Packing drops 31.7x (4.852 → 0.153 s) and final Arrow write drops 1.9x (0.612 → 0.327 s).",
     },
   ],
   extras: [
@@ -250,14 +250,14 @@ export const optMistral: OptEntry = {
     "The kit's noise margin on this row was 16.5%; the +3443.4% gain is far outside noise.",
   ],
   headroom: [
-    "Of the 1.964 s bake, 1.129 s is C11 BPE encoding, 0.354 s is overlapped Parquet + tokenizer load, 0.327 s is Arrow IPC writing, and 0.153 s is parallel BFD packing.",
-    "Across the three measured repeats, median CPU-seconds drop from 654.1 to 11.8 (55.4x less CPU work; median process-tree share 0.58 → 0.37 of 16 CPUs, ~9.4 → ~6.0 busy CPUs on average).",
-    "About 35.3 s of each 37.3 s cold launch sits outside the scored bake clock: Python/Halo imports, per-process C11 compile (gcc -O2, unlinked immediately after dlopen), SHA-256 input/digest hashing, and teardown.",
+    "Inside the 1.964 s bake, 1.129 s goes to C11 BPE encoding, 0.354 s to overlapped Parquet + tokenizer loading, 0.327 s to Arrow IPC writing, and 0.153 s to parallel BFD packing.",
+    "Across the three measured repeats, median CPU-seconds collapse 55.4x from 654.1 to 11.8 (median process-tree share 0.58 → 0.37 of 16 CPUs, ~9.4 → ~6.0 busy cores on average).",
+    "What bounds wall time now sits outside the scored bake clock: 35.3 s of each 37.3 s cold launch goes to Python/Halo imports, per-process `gcc -O2` compilation (immediately unlinked after `dlopen`), SHA-256 input/digest hashing, and teardown.",
   ],
   dropped: [
-    "Dependence on gigatoken or external Rust tokenizer crates: replaced completely with an original stdlib/POSIX C11+pthreads BPE engine compiled at import, removing extra package requirements while jumping from 9.66x to 44.47x on tokenization and 35.43x on data-processing.",
-    "Forked Python worker pools (ProcessPoolExecutor / multiprocessing.Pool) and shard IPC: replaced by single-process POSIX threads operating directly on mmap and zero-copy Arrow buffers.",
-    "Single-threaded datasets.Dataset(table) default xxhash fingerprinting: replaced with deterministic fingerprint= keys after profiling showed 365–418 MB single-core IPC serialization dominating sub-2-second bakes.",
+    "External Rust crates and `gigatoken` dependencies: replaced outright with an original stdlib/POSIX C11+pthreads BPE engine compiled on import — dropping extra package requirements while jumping from 9.66x to 44.47x on tokenization and 35.43x on data processing.",
+    "Forked Python worker pools (`ProcessPoolExecutor` / `multiprocessing.Pool`) and shard IPC: replaced by single-process POSIX threads operating straight over mmap and zero-copy Arrow memory.",
+    "Default single-threaded `datasets.Dataset(table)` xxhash fingerprinting: replaced with deterministic `fingerprint=` keys once profiles revealed 365–418 MB single-core IPC serialization dominating sub-2-second bakes.",
   ],
   reproduce: [
     {

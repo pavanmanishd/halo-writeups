@@ -102,7 +102,7 @@ function renderPythonSyntax(line: string): React.ReactNode {
     const raw = match[0];
     const cls =
       raw.startsWith('"') || raw.startsWith("'")
-        ? "text-emerald-700 dark:text-emerald-300"
+        ? "text-green"
         : /^\d/.test(raw)
           ? "text-yellow font-medium"
           : "text-blue font-medium";
@@ -150,11 +150,7 @@ function ModelsExplorerPanel() {
     <div className="space-y-4">
       {/* Split & Length-Bucket Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          className="inline-flex rounded-[8px] border border-border bg-card p-1"
-          role="group"
-          aria-label="Evaluation split"
-        >
+        <div className="seg" role="group" aria-label="Evaluation split">
           {(
             [
               { id: "eval", label: "Held-out PyPI (99 fns)" },
@@ -166,9 +162,9 @@ function ModelsExplorerPanel() {
               type="button"
               onClick={() => setSplit(opt.id)}
               className={cn(
-                "rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors",
+                "rounded-[7px] px-2.5 py-1 text-xs font-medium transition-colors",
                 split === opt.id
-                  ? "bg-foreground text-background shadow-xs"
+                  ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
                   : "text-ink-2 hover:bg-hover hover:text-ink",
               )}
             >
@@ -177,11 +173,7 @@ function ModelsExplorerPanel() {
           ))}
         </div>
 
-        <div
-          className="inline-flex flex-wrap items-center gap-1 rounded-[8px] border border-border bg-card p-1"
-          role="group"
-          aria-label="Instruction length bucket filter"
-        >
+        <div className="seg" role="group" aria-label="Instruction length bucket filter">
           {BUCKET_OPTIONS.map((opt) => (
             <button
               key={opt.id}
@@ -201,7 +193,7 @@ function ModelsExplorerPanel() {
       </div>
 
       {/* 6-Model Horizontal Bar Comparison */}
-      <div className="rounded-[10px] border border-border bg-card p-3 sm:p-4">
+      <div className="panel p-3 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-semibold text-ink">
@@ -268,13 +260,18 @@ function ModelsExplorerPanel() {
                 </div>
 
                 {/* Horizontal Bar */}
-                <div className="relative h-5 w-full overflow-hidden rounded-[4px] bg-raised">
+                <div className="relative h-5 w-full overflow-hidden rounded-[5px] bg-[repeating-linear-gradient(90deg,transparent_0_calc(10%-1px),var(--track-grid)_calc(10%-1px)_10%)] bg-raised shadow-[inset_0_1px_2px_rgb(0_0_0/0.2)]">
                   <div
-                    className="h-full rounded-[4px] transition-all duration-200"
+                    className="h-full rounded-[5px] transition-all duration-300"
                     style={{
                       width: `${barWidth}%`,
-                      background: barColor,
+                      background: model.isOurs
+                        ? "linear-gradient(90deg, color-mix(in srgb, var(--yellow) 55%, transparent), var(--yellow))"
+                        : barColor,
                       opacity: model.isOurs ? 1 : model.isBase ? 0.9 : 0.72,
+                      boxShadow: model.isOurs
+                        ? "0 0 14px color-mix(in srgb, var(--yellow) 60%, transparent)"
+                        : undefined,
                     }}
                   />
                 </div>
@@ -300,7 +297,7 @@ function ModelsExplorerPanel() {
       </div>
 
       {/* Selected Model 8-Failure-Kind Breakdown */}
-      <div className="rounded-[10px] border border-border bg-card p-3 sm:p-4">
+      <div className="panel p-3 sm:p-4">
         <div className="flex flex-wrap items-start justify-between gap-2.5 border-b border-border pb-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -369,7 +366,7 @@ function ModelsExplorerPanel() {
                       <span className="ml-1.5 font-mono text-[10px] text-ink-2">{fk.id}</span>
                     </div>
                     {isZero ? (
-                      <span className="num rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="num rounded bg-green-dim px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-green">
                         0
                       </span>
                     ) : (
@@ -514,9 +511,9 @@ function VerifierInspectorPanel() {
   return (
     <div className="space-y-4">
       {/* Variant Selector — Verified Sources vs Clearly Badged Synthetic Fault Demos */}
-      <div className="space-y-2 rounded-[10px] border border-border bg-card p-3">
+      <div className="panel space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-green">
             Verified passing sources
           </span>
           <div className="flex flex-wrap gap-1.5">
@@ -530,14 +527,11 @@ function VerifierInspectorPanel() {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors",
                     active
-                      ? "border-emerald-600/60 bg-emerald-500/15 text-ink dark:border-emerald-400/60"
+                      ? "border-green/60 bg-green-dim text-ink"
                       : "border-border bg-surface text-ink-2 hover:border-edge hover:text-ink",
                   )}
                 >
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
-                    aria-hidden="true"
-                  />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green" aria-hidden="true" />
                   <span>{idx === 0 ? "Source A (Canonical)" : "Source B (Equivalent → PASS)"}</span>
                 </button>
               );
@@ -578,8 +572,8 @@ function VerifierInspectorPanel() {
 
       {/* Verdict & Diagnostic Banner */}
       {verifiedVariant ? (
-        <div className="flex flex-wrap items-start gap-2.5 rounded-[8px] border border-emerald-600/35 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-900 dark:border-emerald-400/35 dark:text-emerald-100">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" />
+        <div className="flex flex-wrap items-start gap-2.5 rounded-[8px] border border-green/35 bg-green-dim px-3 py-2.5 text-xs text-green">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-green" />
           <div className="space-y-0.5">
             <p className="font-semibold">
               PASS — {verifiedVariant.label} ({ftMistralWorkedExample.pythonVersion})
@@ -604,7 +598,7 @@ function VerifierInspectorPanel() {
       ) : null}
 
       {/* 8 CPython verifier.py Check Pills */}
-      <div className="space-y-2 rounded-[10px] border border-border bg-card p-3">
+      <div className="panel space-y-2 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-2">
             8 CPython 3.12 verifier.py code-object checks (zero execution)
@@ -627,7 +621,7 @@ function VerifierInspectorPanel() {
                   "flex items-center justify-between gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-left font-mono text-[11px] transition-all",
                   failed
                     ? "border-red/60 bg-red-dim font-semibold text-red"
-                    : "border-emerald-600/30 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:text-emerald-200",
+                    : "border-green/30 bg-green-dim text-green hover:shadow-[0_0_14px_-6px_var(--green)]",
                   inspected && "ring-1 ring-foreground/40",
                 )}
               >
@@ -635,9 +629,7 @@ function VerifierInspectorPanel() {
                 <span
                   className={cn(
                     "shrink-0 rounded px-1 py-px text-[9.5px] font-bold",
-                    failed
-                      ? "bg-red text-white"
-                      : "bg-emerald-600/20 text-emerald-800 dark:text-emerald-200",
+                    failed ? "bg-red text-white" : "bg-green text-[var(--card)]",
                   )}
                 >
                   {failed ? "FAIL" : "PASS"}
@@ -655,273 +647,305 @@ function VerifierInspectorPanel() {
         ) : null}
       </div>
 
-      {/* Interactive Cross-Highlight Status Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-border bg-card px-3 py-1.5 font-mono text-[11px] text-ink-2">
-        {verifiedVariant ? (
-          activeLineObj ? (
-            <>
-              <span className="text-ink">
-                <strong>Line {activeLineObj.lineNumber}</strong>
-                {activeFocusInstr !== null ? ` (focused instr #${activeFocusInstr})` : ""} ↔{" "}
-                <strong className="text-yellow">
-                  {activeLineObj.instrIndices.length} instructions
-                </strong>{" "}
-                [{formatIndexRanges(activeLineObj.instrIndices)}]
-              </span>
-              {pinnedLine !== null || pinnedInstr !== null ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPinnedLine(null);
-                    setPinnedInstr(null);
-                  }}
-                  className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10.5px] text-ink hover:bg-hover"
-                >
-                  Unpin
-                </button>
-              ) : (
-                <span>Click any line or opcode to pin highlight</span>
-              )}
-            </>
-          ) : (
-            <span>
-              Hover or click any Python source line on the left — or any CPython 3.12 opcode on the
-              right — to cross-highlight the exact compilation mapping.
+      {/* Linked 2-Column Code ↔ Bytecode View, framed as an always-dark disassembly IDE */}
+      <div className="ide-window dark">
+        <div className="ide-bar">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="ide-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
             </span>
-          )
-        ) : (
-          <span className="text-red">
-            Highlighting synthetic fault location vs. canonical CPython 3.12 target code object.
-          </span>
-        )}
-      </div>
-
-      {/* Linked 2-Column Code ↔ Bytecode View */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {/* Left Column: Python Source */}
-        <div className="flex flex-col overflow-hidden rounded-[10px] border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border bg-surface px-3 py-2 font-mono text-[11px]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <span className="ide-tab">
               <Code2 className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
-              Python Source ({ftMistralWorkedExample.qualname})
+              <span className="truncate">{ftMistralWorkedExample.qualname}</span>
             </span>
-            <span className="text-ink-2">
-              {verifiedVariant
-                ? `${verifiedVariant.lines.length} lines`
-                : `${faultLines.length} lines`}
-            </span>
+            <span className="hidden truncate sm:inline">↔ dis · normalized</span>
           </div>
-
-          <div className="overflow-x-auto p-2 font-mono text-[12px] leading-relaxed">
-            {verifiedVariant
-              ? verifiedVariant.lines.map((line) => {
-                  const isActive = activeLineNumber === line.lineNumber;
-                  const isPinned = pinnedLine === line.lineNumber;
-                  return (
-                    <button
-                      key={line.lineNumber}
-                      type="button"
-                      onMouseEnter={() => setHoveredLine(line.lineNumber)}
-                      onMouseLeave={() =>
-                        setHoveredLine((cur) => (cur === line.lineNumber ? null : cur))
-                      }
-                      onFocus={() => setHoveredLine(line.lineNumber)}
-                      onBlur={() => setHoveredLine((cur) => (cur === line.lineNumber ? null : cur))}
-                      onClick={() => {
-                        setPinnedInstr(null);
-                        setPinnedLine((cur) => (cur === line.lineNumber ? null : line.lineNumber));
-                      }}
-                      className={cn(
-                        "flex w-full items-baseline gap-2.5 rounded-[5px] px-2 py-1 text-left transition-colors",
-                        isActive
-                          ? "bg-yellow-dim text-ink ring-1 ring-yellow/45"
-                          : "text-ink hover:bg-hover/80",
-                      )}
-                    >
-                      <span className="num w-4 shrink-0 select-none text-right text-[10.5px] text-ink-2">
-                        {line.lineNumber}
-                      </span>
-                      <span className="min-w-0 flex-1 whitespace-pre">
-                        {renderPythonSyntax(line.code)}
-                      </span>
-                      <span
-                        className={cn(
-                          "num shrink-0 rounded px-1.5 py-px text-[10px]",
-                          isActive
-                            ? "bg-yellow text-[var(--on-ours)] font-semibold"
-                            : "bg-raised text-ink-2",
-                        )}
-                      >
-                        {isPinned ? "pinned · " : ""}
-                        {line.instrIndices.length} op{line.instrIndices.length === 1 ? "" : "s"}
-                      </span>
-                    </button>
-                  );
-                })
-              : faultLines.map((codeLine, idx) => {
-                  const lineNo = idx + 1;
-                  const isFault = faultLineNum === lineNo;
-                  return (
-                    <div
-                      key={lineNo}
-                      className={cn(
-                        "flex items-baseline gap-2.5 rounded-[5px] px-2 py-1",
-                        isFault ? "bg-red-dim ring-1 ring-red/50" : "text-ink",
-                      )}
-                    >
-                      <span className="num w-4 shrink-0 select-none text-right text-[10.5px] text-ink-2">
-                        {lineNo}
-                      </span>
-                      <span className="min-w-0 flex-1 whitespace-pre">
-                        {renderPythonSyntax(codeLine)}
-                      </span>
-                      {isFault ? (
-                        <span className="shrink-0 rounded bg-red px-1.5 py-px text-[10px] font-semibold text-white">
-                          fault
-                        </span>
-                      ) : null}
-                    </div>
-                  );
-                })}
-          </div>
+          <span className="ide-badge">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {ftMistralWorkedExample.pythonVersion} · verifier.py
+          </span>
         </div>
 
-        {/* Right Column: Normalized CPython 3.12 Bytecode */}
-        <div className="flex flex-col overflow-hidden rounded-[10px] border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border bg-surface px-3 py-2 font-mono text-[11px]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-              <Binary className="h-3.5 w-3.5 text-blue" aria-hidden="true" />
-              Normalized CPython 3.12 Bytecode
+        {/* Interactive Cross-Highlight Status Strip */}
+        <div
+          className="ide-status border-t-0 border-b border-border text-[11px]"
+          aria-live="polite"
+        >
+          {verifiedVariant ? (
+            activeLineObj ? (
+              <>
+                <span className="text-ink">
+                  <strong>Line {activeLineObj.lineNumber}</strong>
+                  {activeFocusInstr !== null ? ` (focused instr #${activeFocusInstr})` : ""} ↔{" "}
+                  <strong className="text-yellow">
+                    {activeLineObj.instrIndices.length} instructions
+                  </strong>{" "}
+                  [{formatIndexRanges(activeLineObj.instrIndices)}]
+                </span>
+                {pinnedLine !== null || pinnedInstr !== null ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPinnedLine(null);
+                      setPinnedInstr(null);
+                    }}
+                    className="rounded border border-border bg-surface px-1.5 py-0.5 text-[10.5px] text-ink hover:bg-hover"
+                  >
+                    Unpin
+                  </button>
+                ) : (
+                  <span>Click any line or opcode to pin highlight</span>
+                )}
+              </>
+            ) : (
+              <span>
+                Hover or click any Python source line on the left — or any CPython 3.12 opcode on
+                the right — to cross-highlight the exact compilation mapping.
+              </span>
+            )
+          ) : (
+            <span className="text-red">
+              Highlighting synthetic fault location vs. canonical CPython 3.12 target code object.
             </span>
-            <span className="num text-ink-2">
-              {ftMistralWorkedExample.instructionCount} instructions
-            </span>
+          )}
+        </div>
+
+        <div className="ide-split">
+          {/* Left Column: Python Source */}
+          <div className="ide-pane">
+            <div className="ide-pane-head">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                <Code2 className="h-3.5 w-3.5 text-yellow" aria-hidden="true" />
+                Python Source ({ftMistralWorkedExample.qualname})
+              </span>
+              <span className="text-ink-2">
+                {verifiedVariant
+                  ? `${verifiedVariant.lines.length} lines`
+                  : `${faultLines.length} lines`}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto p-2 font-mono text-[12px] leading-relaxed">
+              {verifiedVariant
+                ? verifiedVariant.lines.map((line) => {
+                    const isActive = activeLineNumber === line.lineNumber;
+                    const isPinned = pinnedLine === line.lineNumber;
+                    return (
+                      <button
+                        key={line.lineNumber}
+                        type="button"
+                        onMouseEnter={() => setHoveredLine(line.lineNumber)}
+                        onMouseLeave={() =>
+                          setHoveredLine((cur) => (cur === line.lineNumber ? null : cur))
+                        }
+                        onFocus={() => setHoveredLine(line.lineNumber)}
+                        onBlur={() =>
+                          setHoveredLine((cur) => (cur === line.lineNumber ? null : cur))
+                        }
+                        onClick={() => {
+                          setPinnedInstr(null);
+                          setPinnedLine((cur) =>
+                            cur === line.lineNumber ? null : line.lineNumber,
+                          );
+                        }}
+                        className={cn(
+                          "flex w-full items-baseline gap-2.5 rounded-[5px] px-2 py-1 text-left transition-colors",
+                          isActive
+                            ? "bg-yellow-dim text-ink shadow-[inset_2px_0_0_var(--yellow),0_0_18px_-8px_var(--yellow)] ring-1 ring-yellow/45"
+                            : "text-ink hover:bg-hover/80",
+                        )}
+                      >
+                        <span className="num w-5 shrink-0 select-none border-r border-border pr-2 text-right text-[10.5px] text-ink-2">
+                          {line.lineNumber}
+                        </span>
+                        <span className="min-w-0 flex-1 whitespace-pre">
+                          {renderPythonSyntax(line.code)}
+                        </span>
+                        <span
+                          className={cn(
+                            "num shrink-0 rounded px-1.5 py-px text-[10px]",
+                            isActive
+                              ? "bg-yellow text-[var(--on-ours)] font-semibold"
+                              : "bg-raised text-ink-2",
+                          )}
+                        >
+                          {isPinned ? "pinned · " : ""}
+                          {line.instrIndices.length} op{line.instrIndices.length === 1 ? "" : "s"}
+                        </span>
+                      </button>
+                    );
+                  })
+                : faultLines.map((codeLine, idx) => {
+                    const lineNo = idx + 1;
+                    const isFault = faultLineNum === lineNo;
+                    return (
+                      <div
+                        key={lineNo}
+                        className={cn(
+                          "flex items-baseline gap-2.5 rounded-[5px] px-2 py-1",
+                          isFault ? "bg-red-dim ring-1 ring-red/50" : "text-ink",
+                        )}
+                      >
+                        <span className="num w-5 shrink-0 select-none border-r border-border pr-2 text-right text-[10.5px] text-ink-2">
+                          {lineNo}
+                        </span>
+                        <span className="min-w-0 flex-1 whitespace-pre">
+                          {renderPythonSyntax(codeLine)}
+                        </span>
+                        {isFault ? (
+                          <span className="shrink-0 rounded bg-red px-1.5 py-px text-[10px] font-semibold text-white">
+                            fault
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+            </div>
           </div>
 
-          {/* Code-Object Header */}
-          <div className="border-b border-border bg-surface/55 px-3 py-2 font-mono text-[11px] leading-snug">
-            {ftMistralWorkedExample.headerLines.map((header) => {
-              const colonIdx = header.indexOf(":");
-              const keyPart = colonIdx >= 0 ? header.slice(0, colonIdx + 1) : "";
-              const valPart = colonIdx >= 0 ? header.slice(colonIdx + 1) : header;
-              const isFaultHeader =
-                faultHeaderPrefix !== null && header.startsWith(faultHeaderPrefix);
-              return (
-                <div
-                  key={header}
-                  className={cn(
-                    "flex items-baseline justify-between gap-2 rounded px-1.5 py-0.5",
-                    isFaultHeader && "bg-red-dim text-red ring-1 ring-red/45",
-                  )}
-                >
-                  <span className="truncate">
-                    <span className={cn("font-semibold", isFaultHeader ? "text-red" : "text-blue")}>
-                      {keyPart}
-                    </span>
-                    <span className={isFaultHeader ? "text-red" : "text-ink-2"}>{valPart}</span>
-                  </span>
-                  {isFaultHeader ? (
-                    <span className="shrink-0 rounded bg-red px-1 py-px text-[9.5px] font-semibold text-white">
-                      mismatch
-                    </span>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          {/* Right Column: Normalized CPython 3.12 Bytecode */}
+          <div className="ide-pane">
+            <div className="ide-pane-head">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                <Binary className="h-3.5 w-3.5 text-blue" aria-hidden="true" />
+                Normalized CPython 3.12 Bytecode
+              </span>
+              <span className="num text-ink-2">
+                {ftMistralWorkedExample.instructionCount} instructions
+              </span>
+            </div>
 
-          {/* 38 Instruction Rows */}
-          <div className="max-h-[340px] overflow-y-auto p-2 font-mono text-[11.5px] leading-snug">
-            {ftMistralWorkedExample.instructions.map((instr) => {
-              const isHighlighted = highlightedInstrSet.has(instr.index);
-              const isDirectFocus = activeFocusInstr === instr.index;
-              const ownerLine = instrToLine.get(instr.index);
-
-              if (!verifiedVariant) {
+            {/* Code-Object Header */}
+            <div className="border-b border-border bg-surface/60 px-3 py-2 font-mono text-[11px] leading-snug">
+              {ftMistralWorkedExample.headerLines.map((header) => {
+                const colonIdx = header.indexOf(":");
+                const keyPart = colonIdx >= 0 ? header.slice(0, colonIdx + 1) : "";
+                const valPart = colonIdx >= 0 ? header.slice(colonIdx + 1) : header;
+                const isFaultHeader =
+                  faultHeaderPrefix !== null && header.startsWith(faultHeaderPrefix);
                 return (
                   <div
-                    key={instr.index}
+                    key={header}
                     className={cn(
-                      "flex items-baseline gap-2.5 rounded-[4px] px-2 py-0.5",
-                      isHighlighted ? "bg-red-dim text-red ring-1 ring-red/45" : "text-ink",
+                      "flex items-baseline justify-between gap-2 rounded px-1.5 py-0.5",
+                      isFaultHeader && "bg-red-dim text-red ring-1 ring-red/45",
                     )}
                   >
-                    <span className="num w-5 shrink-0 text-right text-[10.5px] text-ink-2">
-                      {instr.index}
+                    <span className="truncate">
+                      <span
+                        className={cn("font-semibold", isFaultHeader ? "text-red" : "text-blue")}
+                      >
+                        {keyPart}
+                      </span>
+                      <span className={isFaultHeader ? "text-red" : "text-ink-2"}>{valPart}</span>
                     </span>
-                    <span
-                      className={cn(
-                        "w-[11rem] shrink-0 font-semibold",
-                        isHighlighted ? "text-red" : "text-blue",
-                      )}
-                    >
-                      {instr.opname}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-ink-2">{instr.arg}</span>
-                    {isHighlighted ? (
+                    {isFaultHeader ? (
                       <span className="shrink-0 rounded bg-red px-1 py-px text-[9.5px] font-semibold text-white">
                         mismatch
                       </span>
                     ) : null}
                   </div>
                 );
-              }
+              })}
+            </div>
 
-              return (
-                <button
-                  key={instr.index}
-                  type="button"
-                  onMouseEnter={() => setHoveredInstr(instr.index)}
-                  onMouseLeave={() => setHoveredInstr((cur) => (cur === instr.index ? null : cur))}
-                  onFocus={() => setHoveredInstr(instr.index)}
-                  onBlur={() => setHoveredInstr((cur) => (cur === instr.index ? null : cur))}
-                  onClick={() => {
-                    setPinnedLine(null);
-                    setPinnedInstr((cur) => (cur === instr.index ? null : instr.index));
-                  }}
-                  className={cn(
-                    "flex w-full items-baseline gap-2.5 rounded-[4px] px-2 py-0.5 text-left transition-colors",
-                    isDirectFocus
-                      ? "bg-yellow text-[var(--on-ours)] font-semibold"
-                      : isHighlighted
-                        ? "bg-yellow-dim text-ink ring-1 ring-yellow/35"
-                        : "text-ink hover:bg-hover/80",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "num w-5 shrink-0 text-right text-[10.5px]",
-                      isDirectFocus ? "opacity-80" : "text-ink-2",
-                    )}
-                  >
-                    {instr.index}
-                  </span>
-                  <span
-                    className={cn(
-                      "w-[10.5rem] shrink-0 font-semibold",
-                      isDirectFocus ? "" : "text-blue",
-                    )}
-                  >
-                    {instr.opname}
-                  </span>
-                  <span
-                    className={cn("min-w-0 flex-1 truncate", isDirectFocus ? "" : "text-ink-2")}
-                  >
-                    {instr.arg}
-                  </span>
-                  {ownerLine !== undefined ? (
-                    <span
+            {/* 38 Instruction Rows */}
+            <div className="max-h-[340px] overflow-y-auto p-2 font-mono text-[11.5px] leading-snug">
+              {ftMistralWorkedExample.instructions.map((instr) => {
+                const isHighlighted = highlightedInstrSet.has(instr.index);
+                const isDirectFocus = activeFocusInstr === instr.index;
+                const ownerLine = instrToLine.get(instr.index);
+
+                if (!verifiedVariant) {
+                  return (
+                    <div
+                      key={instr.index}
                       className={cn(
-                        "num shrink-0 text-[10px]",
-                        isDirectFocus ? "opacity-85" : "text-ink-2/75",
+                        "flex items-baseline gap-2.5 rounded-[4px] px-2 py-0.5",
+                        isHighlighted ? "bg-red-dim text-red ring-1 ring-red/45" : "text-ink",
                       )}
                     >
-                      L{ownerLine}
+                      <span className="num w-5 shrink-0 text-right text-[10.5px] text-ink-2">
+                        {instr.index}
+                      </span>
+                      <span
+                        className={cn(
+                          "w-[11rem] shrink-0 font-semibold",
+                          isHighlighted ? "text-red" : "text-blue",
+                        )}
+                      >
+                        {instr.opname}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-ink-2">{instr.arg}</span>
+                      {isHighlighted ? (
+                        <span className="shrink-0 rounded bg-red px-1 py-px text-[9.5px] font-semibold text-white">
+                          mismatch
+                        </span>
+                      ) : null}
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={instr.index}
+                    type="button"
+                    onMouseEnter={() => setHoveredInstr(instr.index)}
+                    onMouseLeave={() =>
+                      setHoveredInstr((cur) => (cur === instr.index ? null : cur))
+                    }
+                    onFocus={() => setHoveredInstr(instr.index)}
+                    onBlur={() => setHoveredInstr((cur) => (cur === instr.index ? null : cur))}
+                    onClick={() => {
+                      setPinnedLine(null);
+                      setPinnedInstr((cur) => (cur === instr.index ? null : instr.index));
+                    }}
+                    className={cn(
+                      "flex w-full items-baseline gap-2.5 rounded-[4px] px-2 py-0.5 text-left transition-colors",
+                      isDirectFocus
+                        ? "bg-yellow text-[var(--on-ours)] font-semibold shadow-[0_0_16px_-4px_var(--yellow)]"
+                        : isHighlighted
+                          ? "bg-yellow-dim text-ink shadow-[inset_2px_0_0_var(--yellow)] ring-1 ring-yellow/35"
+                          : "text-ink hover:bg-hover/80",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "num w-5 shrink-0 text-right text-[10.5px]",
+                        isDirectFocus ? "opacity-80" : "text-ink-2",
+                      )}
+                    >
+                      {instr.index}
                     </span>
-                  ) : null}
-                </button>
-              );
-            })}
+                    <span
+                      className={cn(
+                        "w-[10.5rem] shrink-0 font-semibold",
+                        isDirectFocus ? "" : "text-blue",
+                      )}
+                    >
+                      {instr.opname}
+                    </span>
+                    <span
+                      className={cn("min-w-0 flex-1 truncate", isDirectFocus ? "" : "text-ink-2")}
+                    >
+                      {instr.arg}
+                    </span>
+                    {ownerLine !== undefined ? (
+                      <span
+                        className={cn(
+                          "num shrink-0 text-[10px]",
+                          isDirectFocus ? "opacity-85" : "text-ink-2/75",
+                        )}
+                      >
+                        L{ownerLine}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -936,11 +960,7 @@ export function BytecodeVerifierExplorer() {
     <div className="space-y-4">
       {/* Top Tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="inline-flex flex-wrap gap-1 rounded-[9px] border border-border bg-card p-1"
-          role="tablist"
-          aria-label="Bytecode verifier explorer tabs"
-        >
+        <div className="seg" role="tablist" aria-label="Bytecode verifier explorer tabs">
           <button
             type="button"
             role="tab"
@@ -949,7 +969,7 @@ export function BytecodeVerifierExplorer() {
             className={cn(
               "inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
               tab === "models"
-                ? "bg-foreground text-background shadow-xs"
+                ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
                 : "text-ink-2 hover:bg-hover hover:text-ink",
             )}
           >
@@ -964,7 +984,7 @@ export function BytecodeVerifierExplorer() {
             className={cn(
               "inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors",
               tab === "verifier"
-                ? "bg-foreground text-background shadow-xs"
+                ? "bg-card text-ink shadow-[var(--hl),0_1px_3px_rgb(0_0_0/0.25)] ring-1 ring-edge"
                 : "text-ink-2 hover:bg-hover hover:text-ink",
             )}
           >

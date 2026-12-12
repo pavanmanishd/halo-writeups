@@ -56,14 +56,19 @@ const optNames: Record<string, string> = {
 };
 
 const optNotes: Record<string, string> = {
-  "opt-mistral": "16-CPU data pipeline: original C11+pthreads Parquet, mmap BPE, and BFD packing",
-  "opt-hf": "1× H200 RL steps & start-up: FA3 varlen, batch-1 CUDA graph, planned checkpointing",
+  "opt-mistral":
+    "16-CPU data pipeline: zero-dependency C11+pthreads Parquet, mmap BPE, and BFD packing",
+  "opt-hf":
+    "1× H200 offline GRPO: FA3 varlen micro-batches, batch-1 CUDA graph, data-planned uncheckpointing",
   "opt-meta":
-    "1× H200 30B LoRA SFT: memory-planned checkpointing + gated FP8 base; fits 32k where base OOMs",
-  "opt-nemotron": "16-CPU tokenization: forked span workers, bulk Rust BPE, direct Arrow output",
-  "opt-gpt-oss": "16-CPU data pipeline: forked span workers, bulk Rust BPE, in-worker packing",
-  "opt-gemma": "16-CPU data pipeline: forked span workers + overlapped tokenizer load",
-  "opt-inkling": "1× H200 LoRA SFT: fused softcapped SwiGLU and step-path kernel cuts",
+    "1× H200 30B LoRA SFT: single-copy e4m3 base + planned uncheckpointing; fits 32k where base OOMs",
+  "opt-nemotron":
+    "16-CPU tokenization: forked byte-balanced spans, Rust bulk BPE, direct Arrow output",
+  "opt-gpt-oss": "16-CPU data pipeline: forked span workers, Rust bulk BPE, in-worker BFD packing",
+  "opt-gemma":
+    "16-CPU data pipeline: forked span workers + overlapped load; exposes Gemma's 4.2 s load wall",
+  "opt-inkling":
+    "1× H200 MoE LoRA SFT: fused RMSNorm, Triton L2-clip, and softcapped SwiGLU cut 7.8k launches/step",
 };
 
 /** Plain names for the manifest's category keys. */
@@ -97,8 +102,10 @@ const ftHeadlines: Record<string, string> = {
 };
 
 const ftNotes: Record<string, string> = {
-  "ft-mistral": "CPython 3.12 bytecode → compiler-verified source (65.5% fresh, +6.7 pp general)",
-  "ft-hf": "Two-build game-patch regression tests, simulator-replayed (0 semantic forgetting)",
+  "ft-mistral":
+    "CPython 3.12 bytecode → compiler-verified source (65.5% fresh, +6.7 pp general, no judge model)",
+  "ft-hf":
+    "Two-build game-patch regression witnesses, simulator-replayed against exact BFS (0 semantic drops)",
 };
 
 export const ftCards: EntryCard[] = ftEntries.map((entry) => ({
@@ -117,9 +124,9 @@ export const entryCards: EntryCard[] = [...ftCards, ...optCards];
 export const overview = {
   title: "Halo writeups",
   standfirst:
-    "Nine entries for White Circle's Halo competition: seven training and data-pipeline optimizations (up to 35.43× on 16-CPU data processing, 3.10× on H200 offline GRPO, and 1.93× on 30B LoRA SFT) and two post-trained small models with deterministic verifiers (Ministral-3-8B bytecode decompilation, 9.1% → 70.7%; Qwen3-4B game-patch regression testing, 0.0% → 77.8%). Every number below comes from paired base-vs.-branch runs or compiler and simulator checks with full logs archived.",
+    "Nine entries for White Circle's Halo competition: seven systems optimizations targeting real bottlenecks from bare-metal C11 to Hopper kernels (35.43× on 16-CPU data processing, 3.10× on H200 offline GRPO, and 1.93× on 30B LoRA SFT) and two post-trained small models graded by deterministic verifiers that cannot be gamed (Ministral-3-8B bytecode decompilation, 9.1% → 70.7%; Qwen3-4B game-patch regression testing, 0.0% → 77.8%). Every number below comes from paired base-vs.-branch runs or compiler and simulator checks, with full logs archived.",
   paragraphs: [
-    "Optimization entries compare our branch against the unchanged base commit side by side in the same job, scored by geometric mean across all fitted workload points with every Halo correctness check passing (identical batch digests and in-band losses on GPU; bit-identical output hashes on CPU).",
-    "Post-training entries report deterministic program-checked accuracy on held-out and fresh splits across three seeds alongside general-capability retention checks. Where a check was not run or a stage regressed (such as our offline GRPO experiment on ft-mistral), the page reports it directly.",
+    "Every optimization entry pits our branch against the unchanged base commit inside the same job, scored by geometric mean across all fitted workload points with every Halo correctness check green (identical batch digests and in-band losses on GPU; bit-identical content hashes on CPU).",
+    "Both post-training entries report program-verified accuracy across three seeds on held-out and fresh splits alongside general-capability retention checks. Where a stage regressed or stayed unrun (such as our offline GRPO experiment on ft-mistral), the writeup puts the failure on the page.",
   ],
 };

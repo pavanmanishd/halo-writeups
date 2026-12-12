@@ -21,18 +21,18 @@ export const optGemma: OptEntry = {
   slug: "opt-gemma",
   track: "optimization",
   plainWords: [
-    "Before a model trains, its text has to be read from disk, turned into tokens, packed into 4,096-token training rows, and saved back to disk. This row times all four steps on 16 CPUs over 100,000 web documents using Gemma 4's tokenizer.",
-    "It runs the same preparation pipeline as our gpt-oss entry on Gemma 4's tokenizer: 16 worker processes encode 4,096-document batches through a Rust encoder, pack sequences in place, and stream directly to disk. The output is byte-identical and runs 6.19 times faster, with Gemma's heavy tokenizer load now accounting for half of what remains.",
+    "Running the exact same optimized data pipeline across different tokenizers reveals where architecture, not glue code, sets the ceiling. This row times full four-stage dataset preparation — read, tokenize, pack to 4,096 tokens, and save — on 16 CPUs over 100,000 web documents using Gemma 4's tokenizer.",
+    "Gemma 4 runs the exact same shared `halo/data` span-worker and Rust bulk-encoder pipeline as our gpt-oss entry, cutting total bake time 6.19x (49.71 s down to 8.03 s) with byte-identical packed output. Once tokenization collapses 17.1x, a sharp new wall appears: Gemma 4's massive tokenizer alone takes 4.20 s to load in Python — over half the entire remaining run while most CPU cores sit idle.",
   ],
   abstract: [
     cpuBaseAbstract("data-processing"),
-    "On Gemma 4's tokenizer, the base bake takes 49.71 s (475 CPU-seconds on the median launch): 7.10 s loading Gemma's large vocabulary and Parquet file, 34.14 s in the per-document map, 6.69 s in the filter pass, 1.31 s packing, and 0.45 s writing.",
-    "This track runs the exact same modular halo/data span-worker + gigatoken codebase as opt-gpt-oss and opt-nemotron, exposing a clean comparative bottleneck: the bake drops to 8.03 s and 36.4 CPU-seconds (6.19x faster, whole launch 71.7 → 28.8 s, 2.49x), writing the identical 22,159 packed rows (90,458,604 tokens). The gain is lower than gpt-oss's 8.70x strictly because Gemma 4's Python tokenizer load (4.20 s even overlapped) is now 52% of the entire bake and its per-token encode takes 2.39 s vs. 1.48 s.",
+    "On Gemma 4's large-vocabulary tokenizer, stock Halo burns 49.71 s (475 CPU-seconds on the median launch): 7.10 s loading the tokenizer and Parquet file, 34.14 s in the per-document map, 6.69 s filtering, 1.31 s packing, and 0.45 s writing.",
+    "This track runs the exact same modular `halo/data` span-worker + `gigatoken` codebase as `opt-gpt-oss` and `opt-nemotron`, turning Gemma 4 into a clean comparative experiment. The bake drops to 8.03 s and 36.4 CPU-seconds (6.19x faster; whole launch 71.7 → 28.8 s, 2.49x), writing the exact same 22,159 packed rows (90,458,604 tokens). The ratio trails `opt-gpt-oss`'s 8.70x for two concrete tokenizer reasons: Gemma 4's Python `AutoTokenizer` load (4.20 s even overlapped) now owns 52% of the entire bake, and its per-token Rust encode takes 2.39 s vs. 1.48 s on `gpt-oss`.",
   ],
   inShort: [
-    "The base spent 40.83 s of 49.71 s in a per-document map + filter pass, plus 7.10 s loading Gemma 4's large tokenizer and Parquet sample.",
-    "Sharing the same modular halo/data span-worker + gigatoken pipeline as opt-gpt-oss and opt-nemotron cuts tokenize + filter 17.1x (40.83 → 2.39 s) and overlaps loads (7.10 → 4.20 s).",
-    "Data processing runs 6.19x faster (49.71 → 8.03 s; whole launch 2.49x) with identical packed digests on every repeat; Gemma's tokenizer load is now 52% of the remaining clock.",
+    "Stock Halo spent 40.83 of 49.71 s in a per-document map + filter pass on top of 7.10 s loading Gemma 4's heavy tokenizer and Parquet sample.",
+    "Running our shared `halo/data` span-worker + `gigatoken` pipeline collapses tokenize + filter 17.1x (40.83 → 2.39 s), packs 1,000-row units in forked workers, and overlaps loads (7.10 → 4.20 s).",
+    "Data processing speeds up 6.19x (49.71 → 8.03 s; whole launch 2.49x) with byte-identical packed digests — pinpointing Gemma's 4.20 s Python tokenizer load (52% of the remaining clock) as the exact wall our C11 mmap proxy eliminates on `opt-mistral`.",
   ],
   kpis: [
     {
@@ -90,7 +90,7 @@ export const optGemma: OptEntry = {
   category: "data-processing",
   hardware: "16 pinned CPUs",
   summary:
-    "The same modular span-worker + gigatoken bake as opt-gpt-oss cuts Gemma 4 data processing from 49.71 s to 8.03 s (6.19x) with byte-identical packed rows, exposing Gemma's 4.20 s tokenizer load as 52% of what remains.",
+    "Running our shared `halo/data` span-worker + `gigatoken` pipeline on Gemma 4's large vocabulary cuts tokenize + filter 17.1x (40.83 → 2.39 s) and drops full data processing from 49.71 s to 8.03 s (6.19x, bit-identical) — leaving Gemma's 4.20 s Python tokenizer load as 52% of the remaining clock.",
   unit: "rows/s",
   pointNoun: "sample",
   branch: "opt-gemma-final",

@@ -20,18 +20,18 @@ export const optNemotron: OptEntry = {
   slug: "opt-nemotron",
   track: "optimization",
   plainWords: [
-    "Before a model trains, its text has to be turned into tokens — the integer IDs the model reads. This row times that tokenization step on 16 CPUs over 100,000 web documents using Nemotron 3.5 Lightning's tokenizer.",
-    "The base code fed documents one at a time inside a dataset map and ran a second full pass to filter them. We cut the text into 32 slices that 16 worker processes encode in 4,096-document batches through a Rust encoder and stream straight to disk. The token IDs are identical and tokenization runs 10.95 times faster.",
+    "Unlike our full data-processing rows, this benchmark isolates raw-text tokenization — stopping right after `tokenize_dataset` with no sequence packing on the clock. It times 16 CPUs converting 100,000 web documents into 104.6 million integer token IDs with Nemotron 3.5 Lightning's 131k-vocab tokenizer.",
+    "Stock Halo burned 43.45 s and 546 CPU-seconds pushing documents one by one across 16 map workers and sweeping the dataset a second time to filter rejects. Our shared `halo/data` span-worker and Rust bulk-encoder pipeline slices that clock 10.95x down to 3.97 s (14.5 CPU-seconds), emitting bit-identical token IDs and leaving 2.21 s of tokenizer and Parquet loads as over half of what remains.",
   ],
   abstract: [
     cpuBaseAbstract("tokenization"),
-    "On Nemotron's tokenizer, the base clock runs 43.45 s: 2.66 s loading, 32.87 s in the per-document map, 7.17 s in the filter pass, and 0.75 s in map cache setup. Its 16 workers burn 546 CPU-seconds (~12.6 busy CPUs on average), confirming the bottleneck is per-document Python overhead rather than under-parallelism.",
-    "opt-nemotron shares the exact same modular halo/data span-worker + gigatoken pipeline as opt-gpt-oss and opt-gemma (measured independently on Nemotron's 131k-vocab tokenizer). The clock drops to 3.97 s and 14.5 CPU-seconds (10.95x faster; whole launch 63.8 → 24.5 s, 2.60x), producing the exact same 104,641,092 tokens and leaving overlapped loads (2.21 s, 56% of the clock) as the dominant remaining cost.",
+    "Because this row stops right after `tokenize_dataset` (packing is untimed), per-document tokenization owns almost the entire baseline clock. On Nemotron 3.5 Lightning's 131k-vocab tokenizer, stock Halo runs 43.45 s: 2.66 s loading, 32.87 s in the per-document map, 7.17 s in the filter pass, and 0.75 s in map cache setup — burning 546 CPU-seconds (~12.6 busy CPUs) on Python loop and serialization overhead.",
+    "`opt-nemotron` runs the exact same modular `halo/data` span-worker + `gigatoken` implementation as `opt-gpt-oss` and `opt-gemma`, measured independently on Nemotron's tokenizer. Without packing in the denominator, the gain reaches 10.95x: clock time collapses from 43.45 s to 3.97 s (2,408,084.5 → 26,362,585.9 text-tokens/s), CPU work falls from 546 to 14.5 CPU-seconds, and whole launches finish 2.60x faster (63.8 → 24.5 s). All 104,641,092 tokens match bit-for-bit, leaving overlapped loads (2.21 s, 56% of the clock) as the new ceiling.",
   ],
   inShort: [
-    "The base spent 40.79 s of its 43.45 s clock (94%) in a 16-worker per-document map, map setup, and a separate filter pass.",
-    "Forked workers now encode 32 byte-balanced spans in 4,096-document batches through gigatoken (fail-closed verified per batch against Hugging Face), drop rejects inline, write Arrow directly, and overlap loads.",
-    "Tokenization runs 10.95x faster (43.45 → 3.97 s; 546 → 14.5 CPU-seconds; whole launch 2.60x) with identical content hashes across all eight launches.",
+    "With no packing on this tokenization-only clock, stock Halo lost 40.79 of 43.45 s (94%) to a 16-worker per-document map, cache setup, and a separate filter pass (546 CPU-seconds).",
+    "Built on our shared `halo/data` pipeline, forked workers encode 32 byte-balanced spans in 4,096-document `gigatoken` batches (fail-closed verified per batch against Hugging Face), drop rejects inline, write Arrow directly, and overlap loads.",
+    "Tokenization accelerates 10.95x (43.45 → 3.97 s, 546 → 14.5 CPU-seconds, whole launch 2.60x) with bit-identical content hashes across all eight launches.",
   ],
   kpis: [
     {
@@ -82,7 +82,7 @@ export const optNemotron: OptEntry = {
   category: "tokenization",
   hardware: "16 pinned CPUs",
   summary:
-    "Forked span workers with 4,096-document gigatoken bulk encoding and overlapped loads cut Nemotron 3.5 Lightning raw-text tokenization from 43.45 s to 3.97 s (10.95x) with bit-identical token IDs.",
+    "Stopping right after `tokenize_dataset` (no packing timed) puts pure tokenization overhead under a microscope: 94% of stock Halo's 43.45 s clock went to per-document maps and filtering. Our shared `halo/data` span-worker + `gigatoken` pipeline collapses tokenize + filter 23.2x (40.8 → 1.8 s), cutting the run to 3.97 s (10.95x) with bit-identical IDs across 104.6M tokens.",
   unit: "text-tokens/s",
   pointNoun: "sample",
   branch: "opt-nemotron-final",
