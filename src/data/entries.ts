@@ -53,7 +53,7 @@ const optNames: Record<string, string> = {
 const optNotes: Record<string, string> = {
   "opt-nemotron": "Tokenizing raw text on 16 CPUs",
   "opt-meta": "LoRA fine-tuning steps on one H200",
-  "opt-mistral": "Tokenizing raw text on 16 CPUs",
+  "opt-mistral": "Building the training dataset on 16 CPUs",
   "opt-gpt-oss": "Building the training dataset on 16 CPUs",
   "opt-gemma": "Building the training dataset on 16 CPUs",
   "opt-hf": "Reinforcement-learning steps and start-up on one H200",

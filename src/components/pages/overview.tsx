@@ -116,7 +116,7 @@ export function OverviewPage() {
           with a geometric mean.
         </p>
         <p>
-          On a post-training entry, a score such as 65.7% or 0.778 is the trained model's result on
+          On a post-training entry, a score such as 70.7% or 0.778 is the trained model's result on
           held-out items a program checks. Each page gives the base model's score beside it.
         </p>
       </section>
