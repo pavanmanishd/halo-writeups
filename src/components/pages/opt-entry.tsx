@@ -1,3 +1,5 @@
+import * as React from "react";
+
 import { ArticleFoot, ReadProgress } from "@/components/article";
 import { CommandList } from "@/components/code-block";
 import { EndToEndChart, LadderChart, LossChart, NumericsTable } from "@/components/opt/charts";
@@ -19,6 +21,7 @@ import {
 import {
   LaunchTable,
   launchGain,
+  PhaseBarChart,
   PhaseNotes,
   PhaseTable,
   phaseTotals,
@@ -28,13 +31,20 @@ import {
   Aside,
   BulletList,
   Callout,
+  DataTable,
   Details,
   KeyValueGrid,
   SectionHead,
 } from "@/components/section";
+import {
+  AmdahlRunCalculator,
+  CpuStageExplorer,
+  HaloCommandBuilder,
+} from "@/components/showcase/opt-workbench";
 import { categoryLabel, phasePointOf, rowGain } from "@/data/entries";
+import { TEAM_LEAD } from "@/data/shared";
 import type { Change, OptEntry } from "@/data/types";
-import { formatSpeedup, speedup } from "@/lib/format";
+import { formatSpeedup, renderInlineCode, speedup } from "@/lib/format";
 
 function readingMinutes(entry: OptEntry) {
   const text = [
@@ -112,7 +122,7 @@ function ChangeCard({ change, index }: { change: Change; index: number }) {
     { label: "What it measured", value: change.effect },
   ].filter((row): row is { label: string; value: string } => Boolean(row.value));
   return (
-    <section aria-label={change.what}>
+    <section id={`change-${index + 1}`} aria-label={change.what}>
       <h3>
         <span className="mr-[0.45em] text-muted-foreground">{index + 1}.</span>
         {change.what}
@@ -125,7 +135,7 @@ function ChangeCard({ change, index }: { change: Change; index: number }) {
       {rows.map((row) => (
         <div key={row.label}>
           <h4>{row.label}</h4>
-          <p>{row.value}</p>
+          <p>{renderInlineCode(row.value)}</p>
         </div>
       ))}
     </section>
@@ -136,12 +146,15 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
   const gain = rowGain(entry);
   const hasPlan = entry.points.some((p) => p.planLayers !== undefined);
   const launches = entry.launches ?? [];
+  const hasCpuPhases = Boolean(entry.cpuPhases?.length);
   const fitted = entry.points.filter((p) => p.fits !== false && p.base > 0);
   const speedups = fitted.map((p) => p.ours / p.base);
   const wholes = launches.map((l) => speedup(l.wholeBase, l.wholeOurs));
   const cpu = entry.hardware.toLowerCase().includes("cpu");
   const single = speedups.length === 1;
   const detailed = entry.changes.some((c) => c.why || c.numerics || c.effect);
+  const totalLayers = entry.totalLayers ?? 52;
+  const hasStructuredSummary = Boolean(entry.inShort?.length || entry.abstract?.length);
 
   let figure = 0;
   const fig = () => ++figure;
@@ -164,14 +177,22 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
   ].filter((s) => s.show);
   const number = (id: string) => sections.findIndex((s) => s.id === id) + 1;
 
-  const setup = [
-    { label: "Model", value: entry.model },
-    { label: "Reference row", value: entry.row },
-    { label: "Hardware", value: entry.hardware },
-    { label: "Branch", value: entry.branch },
-    { label: "Base commit", value: entry.baseRef },
-    ...(entry.setup ?? []),
-  ];
+  /** Deduplicate appendix setup rows by normalized label so entry.setup overrides never double-render. */
+  const setup = React.useMemo(() => {
+    const byKey = new Map<string, { label: string; value: string }>();
+    const raw = [
+      { label: "Model", value: entry.model },
+      { label: "Reference row", value: entry.row },
+      { label: "Hardware", value: entry.hardware },
+      { label: "Branch", value: entry.branch },
+      { label: "Base commit", value: entry.baseRef },
+      ...(entry.setup ?? []),
+    ];
+    for (const row of raw) {
+      byKey.set(row.label.trim().toLowerCase(), row);
+    }
+    return Array.from(byKey.values());
+  }, [entry]);
 
   return (
     <div className="has-rail">
@@ -185,10 +206,10 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               Optimization, {(categoryLabel[entry.category] ?? entry.category).toLowerCase()}
             </span>
             <span>{entry.hardware}</span>
-            <span>Team lead: @pavanmanishd</span>
+            <span>Team lead: {TEAM_LEAD}</span>
             <span>{readingMinutes(entry)} min read</span>
           </p>
-          <p className="lede">{entry.summary}</p>
+          <p className="lede">{renderInlineCode(entry.summary)}</p>
           {entry.kpis?.length ? <KpiStrip items={entry.kpis} /> : <DefaultKpis entry={entry} />}
         </header>
 
@@ -196,18 +217,34 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
           <Toc items={sections} />
 
           <SectionHead n={number("summary")} id="summary" title="In short" />
-          {entry.plainWords?.length ? (
+          {entry.inShort?.length ? <BulletList ordered items={entry.inShort} /> : null}
+          {entry.abstract?.map((p) => (
+            <p key={p}>{renderInlineCode(p)}</p>
+          ))}
+          {!hasStructuredSummary && entry.plainWords?.length ? (
             <Callout title="In plain words">
               {entry.plainWords.map((p) => (
-                <p key={p}>{p}</p>
+                <p key={p}>{renderInlineCode(p)}</p>
               ))}
             </Callout>
           ) : null}
-          {entry.inShort?.length ? <BulletList ordered items={entry.inShort} /> : null}
-          {entry.abstract?.map((p) => (
-            <p key={p}>{p}</p>
-          ))}
-          <ReadingGuide entry={entry} />
+          <Details
+            wide={false}
+            summary={
+              hasStructuredSummary && entry.plainWords?.length
+                ? "In plain words & how to read the numbers"
+                : "How to read the numbers"
+            }
+          >
+            {hasStructuredSummary && entry.plainWords?.length ? (
+              <Callout title="In plain words">
+                {entry.plainWords.map((p) => (
+                  <p key={p}>{renderInlineCode(p)}</p>
+                ))}
+              </Callout>
+            ) : null}
+            <ReadingGuide entry={entry} />
+          </Details>
 
           <SectionHead
             n={number("results")}
@@ -226,7 +263,11 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
                 ? `Speedup at the row's one measured point: ${formatSpeedup(speedups[0] ?? gain)}`
                 : `Speedup at each point: ${formatSpeedup(Math.min(...speedups))} to ${formatSpeedup(Math.max(...speedups))}`
             }
-            caption={`Each dot is this branch's ${entry.unit} over the base's at one point of ${entry.row}, the median of 3 interleaved launches per side. The bottom bar is the kit's row gain, the geometric mean over the points both sides fit. Hover a dot for both rates.`}
+            caption={
+              single
+                ? `Base against this branch's ${entry.unit} on ${entry.row}, median of 3 interleaved cold launches per side.`
+                : `Each dot is this branch's ${entry.unit} over the base's at one point of ${entry.row}, the median of 3 interleaved launches per side. The bottom bar is the kit's row gain, the geometric mean over the points both sides fit. Hover a dot for both rates.`
+            }
           >
             <SpeedupDots entry={entry} />
           </Figure>
@@ -247,7 +288,9 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             lead={
               launches.length
                 ? `A launch is start-up followed by training steps. The kit scores the steps; a run also pays the start-up, so this page reports both. Over the row a whole launch runs ${formatSpeedup(launchGain(entry) ?? 1)} faster, from ${formatSpeedup(Math.min(...wholes))} to ${formatSpeedup(Math.max(...wholes))} by point, taking the median of three launches per side.${entry.anatomy?.length ? " The first figure opens up one of those launches at each point to show its phases, so its seconds differ a little from the medians." : ""}`
-                : "The phases of one measured run, base against this branch."
+                : hasCpuPhases
+                  ? "Whole-launch wall time versus the scored CPU clock, broken down stage by stage. Click any stage below to inspect exact seconds, per-stage speedup, share of total savings, and mechanism."
+                  : "The phases of one measured run, base against this branch."
             }
           />
           {entry.anatomy?.length ? (
@@ -258,6 +301,16 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               caption={entry.anatomyCaption}
             >
               <LaunchAnatomy anatomy={entry.anatomy} />
+            </Figure>
+          ) : null}
+          {hasCpuPhases ? (
+            <Figure
+              n={fig()}
+              label="Interactive stage explorer"
+              title="Inside the kit clock: stage-by-stage breakdown"
+              caption="Click any stage to compare base vs. branch seconds, per-stage speedup, share of total time saved, and engineering mechanism."
+            >
+              <CpuStageExplorer key={entry.slug} entry={entry} />
             </Figure>
           ) : null}
           {launches.length ? (
@@ -279,8 +332,27 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               <EndToEndChart entry={entry} />
             </Figure>
           ) : null}
+          {launches.length ? (
+            <Figure
+              n={fig()}
+              label="Interactive Amdahl calculator"
+              title="Project end-to-end wall time at any training run length"
+              caption="Select any measured point and drag the logarithmic step slider to see how start-up dominates short runs while steady step speed dominates long runs. Projected from measured median start-up + steady step throughput; measured ref-row totals are pinned above."
+            >
+              <AmdahlRunCalculator key={entry.slug} entry={entry} />
+            </Figure>
+          ) : null}
+          {!entry.anatomy?.length && !launches.length && !hasCpuPhases ? (
+            <Figure
+              n={fig()}
+              title="Phase times, base against this branch"
+              caption={entry.phaseBasis}
+            >
+              <PhaseBarChart entry={entry} />
+            </Figure>
+          ) : null}
           <Details
-            summary={`Show the exact seconds per phase${launches.length ? " and per point" : ""}`}
+            summary={`Show the exact seconds per phase${launches.length ? " and per point" : " (with phase chart)"}`}
           >
             <PhaseTable entry={entry} />
             <PhaseNotes entry={entry} />
@@ -293,7 +365,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
             title="How it works"
             lead={
               detailed
-                ? `${entry.changes.length} changes, each aimed at one cost of the base run. ${entry.diagram ? "The drawing shows where each acts; below it, each change says" : "Each one says"} what it costs on the base, what changed, what it does to the numbers and what it measured.`
+                ? `${entry.changes.length} changes, each aimed at one cost of the base run. ${entry.diagram ? "The drawing shows where each acts (click a numbered box to jump to its card); below it, each change says" : "Each one says"} what it costs on the base, what changed, what it does to the numbers and what it measured.`
                 : `${entry.changes.length} changes, each aimed at one cost of the base run. ${cpu ? "None of them changes the output; the correctness checks below confirm it." : ""}`
             }
           />
@@ -346,33 +418,14 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
                 title="How the gain was built"
                 lead={entry.history.lead}
               />
-              <div className="scroll-x mb-4 overflow-x-auto">
-                <table>
-                  <thead>
-                    <tr>
-                      {entry.history.columns.map((c, i) => (
-                        <th key={c} className={i === 0 ? undefined : "text-right"}>
-                          {c}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entry.history.rows.map((row) => (
-                      <tr key={row[0]}>
-                        {row.map((cell, i) => (
-                          <td key={i} className={i === 0 ? undefined : "num text-right"}>
-                            {cell}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {entry.history.caption ? (
-                <p className="text-[14px] text-muted-foreground">{entry.history.caption}</p>
-              ) : null}
+              <DataTable
+                columns={entry.history.columns}
+                rows={entry.history.rows.map((cells, idx) => ({
+                  cells,
+                  ours: idx === (entry.history?.rows.length ?? 0) - 1,
+                }))}
+                caption={entry.history.caption}
+              />
             </>
           ) : null}
 
@@ -395,7 +448,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
                     ]}
                   />
                 }
-                caption={`Peak allocated GiB per point, both sides. The right column is how many of the 52 layers the checkpointing plan kept out of a checkpoint on this branch; the base keeps none.${entry.memoryBudget ? ` The dashed line is the plan's budget, about ${entry.memoryBudget} GiB.` : ""}`}
+                caption={`Peak allocated GiB per point, both sides. The right column is how many of the ${totalLayers} layers the checkpointing plan kept out of a checkpoint on this branch; the base keeps none.${entry.memoryBudget ? ` The dashed line is the plan's budget, about ${entry.memoryBudget} GiB.` : ""}`}
               >
                 <MemoryDumbbell entry={entry} budget={entry.memoryBudget} />
               </Figure>
@@ -431,7 +484,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
               <NumericsTable rows={entry.numerics} />
               {entry.numericsNote ? (
                 <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-                  {entry.numericsNote}
+                  {renderInlineCode(entry.numericsNote)}
                 </p>
               ) : null}
             </Details>
@@ -439,7 +492,7 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
           <Callout title="Differences from the base">
             <ul className="list-prose">
               {entry.differences.map((d) => (
-                <li key={d}>{d}</li>
+                <li key={d}>{renderInlineCode(d)}</li>
               ))}
             </ul>
           </Callout>
@@ -458,8 +511,10 @@ export function OptEntryPage({ entry }: { entry: OptEntry }) {
           ) : null}
 
           <SectionHead n={number("reproduce")} id="reproduce" title="Reproduce it" />
+          <HaloCommandBuilder key={entry.slug} entry={entry} />
+          <h3>Verbatim manifest commands</h3>
           <CommandList commands={entry.reproduce} />
-          {entry.reproduceNote ? <p>{entry.reproduceNote}</p> : null}
+          {entry.reproduceNote ? <p>{renderInlineCode(entry.reproduceNote)}</p> : null}
           <p className="text-[14px] text-muted-foreground">
             Branch <code>{entry.branch}</code> against base <code>{entry.baseRef}</code>.
           </p>

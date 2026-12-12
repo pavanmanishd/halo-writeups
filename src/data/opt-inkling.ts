@@ -132,18 +132,17 @@ export const optInkling: OptEntry = {
   slug: "opt-inkling",
   track: "optimization",
   plainWords: [
-    "This entry trains a LoRA adapter on Inkling-2-Mini on one GPU. On this model the GPU is idle most of each training step: the CPU spends the step telling the GPU what to do, one small operation at a time, about 38,600 times per step at the shortest point.",
-    "We replaced the model's normalizations and its activation, which ran as chains of small operations, with single fused kernels. That removes about 7,800 of those launches per step. The training step runs 1.23 times faster over the row, at every point the card fits, with the same peak memory and a step-1 loss within 0.6% of the base.",
+    "This entry trains a LoRA adapter on Inkling-2-Mini on one GPU. On this model the GPU sits idle most of each training step: the CPU spends the step dispatching tiny operations one at a time, about 38,600 times per step at the shortest point.",
+    "We replaced the model's normalizations and activation chains with single fused GPU programs, cutting roughly 7,800 launches per step. Training steps run 1.23 times faster overall (24–27% faster at 4,096 tokens and above) with identical peak memory and every check passing.",
   ],
   abstract: [
-    "Inkling-2-Mini is a 24-layer mixture-of-experts model whose middle twelve layers run three times per forward, so one forward makes 48 layer calls. Each call runs a softcapped SwiGLU, an unweighted RMSNorm several times over, and three kinds of L2-clipped head norm, all as eager PyTorch: a handful of small kernels each. At 1,024 tokens a step issues 38,622 kernel launches, the GPU is busy for 18% of the step, and the launch calls alone take about 228 ms of CPU time.",
-    "This branch moves the unweighted norm onto PyTorch's fused RMSNorm, writes the three L2-clip norms as one Triton kernel pair, adds the softcapped combine to Halo's fused GLU kernel, and drops a copy the attention entry made for one-row batches. Each kernel is compiled when the model loads. Together they remove about 7,800 launches per step at 1,024 tokens, and the gradients and outputs match the eager modules within rounding.",
-    "Over the 9 points the card fits, the step rate goes from 2,397.6 to 2,938.5 tokens per second per GPU, a 1.2256x row gain, with every point outside noise and every check passing on every repeat. Points with at least 4,096 tokens per step gain 24% to 27%; the two short batch-1 points gain about 10%.",
+    "Inkling-2-Mini is a 24-layer mixture-of-experts model whose middle twelve layers loop three times, executing 48 layer calls per forward. Each call runs a softcapped SwiGLU, an unweighted RMSNorm (~5.3 forward kernels + 5 backward nodes, 695 calls/step), and three L2-clipped head norms (7–20 kernels/call, 320 calls/step) as eager PyTorch chains. At 1,024 tokens, one step issues 38,622 kernel launches with only 18% GPU utilization and ~228 ms of CPU launch time.",
+    "Fusing those chains — PyTorch's fused RMSNorm, one unspecialized Triton kernel pair covering all three L2-clip classes across all shapes, Halo's fused softcapped GLU (shared with the expert-parallel path), and a zero-copy 1-row FlexAttention return — removes ~7,800 launches/step while keeping peak VRAM identical to the byte. Across all 9 points that fit an H200, step throughput climbs from 2,397.6 to 2,938.5 tokens/s/GPU (1.2256x row gain; 1.24–1.27x at ≥ 4k tokens/step, ~1.10x at 1k–2k×1) and whole-launch wall time speeds up 1.13x geometric mean (1.01x at 1k×1 to 1.19x at 4k×5).",
   ],
   inShort: [
-    "The step was launch-bound: 38,622 kernel launches per step at 1,024 tokens, with the GPU busy 18% of the time.",
-    "Four eager chains became fused kernels: the unweighted RMSNorm, the three L2-clip head norms, the softcapped SwiGLU, and a one-row concatenation in attention. About 7,800 launches per step are gone.",
-    "The row gain is 1.23x over 9 points, 24% to 27% wherever a step holds 4,096 tokens or more. Peak memory is identical to the byte and the step-1 loss stays inside the kit's band at every point.",
+    "Looped layers made the base step CPU-launch-bound: 38,622 kernel launches per step at 1k tokens, leaving the H200 busy only 18% of the time.",
+    "Four targeted fusions (F.rms_norm, unified Triton L2-clip pair, softcapped fused_glu, and zero-copy 1-row attention) remove ~7,800 launches per step with load-time kernel warm-up.",
+    "Row gain is 1.23x (1.24–1.27x at ≥ 4k tokens/step; 1.13x whole launch), with 0 GiB peak memory change and all 7 kit checks passing on every repeat.",
   ],
   kpis: [
     {
@@ -152,23 +151,27 @@ export const optInkling: OptEntry = {
       detail: "Row gain over 9 points: 2,397.6 → 2,938.5 tokens/s/GPU",
     },
     {
-      value: "1.24-1.27x",
-      label: "At 4,096 tokens per step or more",
-      detail: "Seven of the nine points; the two short batch-1 points gain about 10%",
+      value: "1.13x",
+      label: "Whole launch",
+      detail: "Start-up + 25 steps, geo mean (1.01x at 1k×1 to 1.19x at 4k×5)",
     },
     {
       value: "−7.8k",
       label: "Launches per step",
-      detail: "Of 38,622 at 1,024 tokens, batch 1",
+      detail: "Removed from 38,622 at 1,024 tokens, batch 1",
     },
     {
       value: "0 GiB",
       label: "Peak memory change",
-      detail: "Identical at every point, 53.6 to 136.6 GiB",
+      detail: "Identical to the byte at every point, 53.6 to 136.6 GiB",
     },
   ],
   setup: [
-    { label: "Hardware", value: "One NVIDIA H200 (141 GB), Modal" },
+    { label: "Machine", value: "One NVIDIA H200 (141 GB), Modal" },
+    {
+      label: "Head",
+      value: "Measured code commit d57a5ddd on branch opt-inkling-stack (manifest HEAD 7ae6427f)",
+    },
     {
       label: "Model as trained",
       value:
@@ -239,6 +242,18 @@ export const optInkling: OptEntry = {
   pointNoun: "sequence length and batch",
   branch: "opt-inkling-stack",
   baseRef: "f08583f6",
+  totalLayers: 24,
+  switches: [
+    {
+      env: "HALO_FUSED_GLU",
+      defaultVal: "1",
+      offVal: "0",
+      optIn: false,
+      label: "Fused softcapped SwiGLU",
+      impact:
+        "Replaces multi-buffer fp32 SwiGLU across expert dispatches (also shared by EP path); set =0 for eager combine.",
+    },
+  ],
   runShape: { steps: 25, perStep: 4096, perStepLabel: "tokens" },
   phasePoint: phaseLaunch.label,
   phaseBasis:
@@ -279,25 +294,25 @@ export const optInkling: OptEntry = {
       numerics:
         "The same fp32 math with eps added after the mean. It matches the eager chain on CPU in fp32 and bf16, forward and backward.",
       effect:
-        "About 3,670 launches forward and 1,400 backward removed per step at 1,024 tokens, 12.7% of the total, the largest single cut.",
+        "About 3,670 launches forward and 1,400 backward (5,070 total) removed per step at 1,024 tokens — 13.1% of the 38,622 total, the largest single cut.",
     },
     {
       what: "L2-clipped head norms as one Triton kernel pair",
       why: "Queries and keys pass through three head-norm classes, plain, learned-scale and log-position-scale. Each call computes the vector length, the ratio to the threshold, the cap and the multiply as separate kernels: 7 to 20 per call, 320 calls per step.",
-      how: "l2_clip.py adds one forward and one backward Triton kernel that handle all three classes, 16 rows per program. The log variant computes its scale 1 + α·log(max((p + 1) / floor, 1)) inside the kernel and rounds to the run dtype between the clip and the position scale, as upstream does. Token count, head count and width are not specialized, so one compiled kernel serves every shape of a run.",
+      how: "l2_clip.py adds one forward and one backward Triton kernel that handle all three classes, 16 rows per program. The log variant computes its scale 1 + α·log(max((p + 1) / floor, 1)) inside the kernel and rounds to the run dtype between the clip and the position scale, as upstream does. Token count, head count and width are not specialized, so one compiled kernel serves every shape of a run. Pre-merge review also caught a clamp-gradient boundary bug where length == threshold dropped the radial term; fixed and covered by unit tests.",
       numerics:
         "fp32 output bit-identical and gradients within 1e-6 of upstream autograd; in bf16 the output and input gradient are bit-exact and the scale gradient is within one bf16 rounding.",
       effect: "About 2,500 launches removed per step at 1,024 tokens.",
     },
     {
       what: "Softcapped SwiGLU in Halo's fused GLU kernel",
-      flag: "HALO_FUSED_GLU (default on)",
-      why: "The eager activation upcasts the gate and up halves to fp32, applies two tanh softcaps and a sigmoid, and multiplies, keeping several fp32 temporaries the full width of the expert dispatch.",
-      how: "fused_glu.py gains a softcapped SiLU combine. One kernel reads the packed [gate | up] projection in place and writes only the output; the backward returns one gradient buffer. The softcaps are read off each activation module once and cached, and a module without readable softcaps raises instead of getting a default. The expert-parallel path uses the same combine.",
+      flag: "HALO_FUSED_GLU (default on; set =0 for eager)",
+      why: "The eager activation upcasts the gate and up halves to fp32, applies two tanh softcaps and a sigmoid, and multiplies, materializing multiple full-width fp32 intermediate buffers across all dispatched expert tokens.",
+      how: "fused_glu.py gains a softcapped SiLU combine. One kernel reads the packed [gate | up] projection in place and writes only the output; the backward returns one gradient buffer. The softcaps are read off each activation module once and cached, and a module without readable softcaps raises instead of getting a default. The expert-parallel path (distributed/expert_parallel/families/inkling2.py) reuses the same combine.",
       numerics:
         "The packed kernel is bit-identical to running the two halves separately, and within 2e-5 (fp32) of the release module.",
       effect:
-        "Alone, at 1,024 tokens, 1,140.3 → 1,167.8 tokens/s/GPU: 1.000, within noise. With repeats scattering ±5%, no single change under 10% could be measured on its own, so the four were measured together.",
+        "Alone, at 1,024 tokens, 1,140.3 → 1,167.8 tokens/s/GPU (1.000, within ±5% repeat scatter), while cutting intermediate fp32 bandwidth alongside the ~5,070 + ~2,500 + ~190 launch reductions (~7,800 total launches removed per step together).",
     },
     {
       what: "No copy for one-row attention batches",
@@ -308,59 +323,83 @@ export const optInkling: OptEntry = {
     },
     {
       what: "Kernels compiled at load",
-      how: "Both new Triton kernels register with Halo's load-time warm-ups, once per distinct width and dtype, so step 1 pays no compilation. Review caught two bugs here before the final run: the warm-up walked into the clip nested inside the log-scaled class and crashed every load, and the clamp gradient dropped the radial term when a vector's length was exactly the threshold. Both are fixed and covered by tests.",
+      how: "Both new Triton kernels register with Halo's load-time warm-ups, once per distinct width and dtype, so step 1 pays no compilation. Pre-merge review caught a warm-up traversal bug that walked into the clip nested inside the log-scaled class and crashed on load; fixed and covered by tests.",
       effect:
         "Start-up grows by 1.3 s at 1,024 tokens, batch 1, and is within ±1.7 s of the base at every other point.",
     },
   ],
+  history: {
+    lead: "Progression from the first fused GLU measurement to the full four-fusion stack on one H200.",
+    columns: ["Stage", "Points measured", "Result"],
+    rows: [
+      [
+        "Softcapped fused GLU alone",
+        "1k × 1",
+        "1.000x (1,140.3 → 1,167.8 tok/s, within ±5% scatter)",
+      ],
+      ["All four fusions (3-point check)", "2k×1, 4k×1, 8k×1", "1.213x, 1.288x, 1.271x"],
+      [
+        "Full stack + load-time warm-up (submitted)",
+        "All 9 fitting points",
+        "1.2256x row gain (1.13x whole launch)",
+      ],
+    ],
+    caption:
+      "Every measurement ran on Modal one-H200 against base f08583f6 with 3 interleaved repeats per side. Because single-point scatter at 1k×1 is ±5%, individual fusions under 10% were validated in unit/GPU benchmarks and scored together on the row.",
+  },
   extras: [
-    "Built in this order. The fused GLU alone measured 1.000 at 1,024 tokens. The four changes together measured 1.213, 1.288 and 1.271 at 2k, 4k and 8k tokens, batch 1. The full branch measured the 1.2256 row on this page.",
-    "The branch also carries the shared CPU preparation work of the tokenization entries: span tokenization with a chunk dictionary and gigatoken's bulk encoder, and the bake's tokenizer and input loads overlapped. It does not run on this row.",
+    "The branch also carries the shared CPU preparation work of the tokenization entries (span tokenization with a chunk dictionary, gigatoken bulk encode, and overlapped loads); it does not run on this GPU row.",
   ],
   differences: [
-    "Peak allocated memory is identical to the byte at every point.",
+    "Peak allocated memory is identical to the byte at every point, and the update record matches 240/240 trained LoRA parameters on every repeat.",
     "batch_digests, data and order pass at every point: both sides train on the same rows in the same order.",
     "The step-1 loss moves by at most 0.57% (1.2744 → 1.2817 at 1,024 tokens, batch 1), inside the kit's ±1% band. Elsewhere it moves by 0.2% or less.",
-    "Mean loss over steps 2 to 25 moves by at most 0.0016 against the 0.0040 the kit allows, again at 1,024 tokens; elsewhere by 0.0006 or less.",
+    "Mean loss over steps 2 to 25 moves by at most 0.0016 against the 0.0040 the kit allows, again at 1,024 tokens; elsewhere by under 0.0007.",
   ],
   numerics,
   numericsNote:
     "Both sides are deterministic: the three repeats of a side give the same loss to every printed digit, so the base's repeat range is a single value. The largest gap is at 1,024 tokens, batch 1, where the step-1 loss uses 57% of its allowed band.",
   runNotes: [
-    "Over the 9 points both sides fit, the geometric mean goes from 2,397.6 to 2,938.5 tokens per second per GPU; single points run from 1,054.0 to 3,672.3. Every point is outside noise and every check passed on every repeat, in one 203-minute Modal job.",
+    "Over the 9 points both sides fit, the geometric mean goes from 2,397.6 to 2,938.5 tokens per second per GPU (1.2256x step gain, 1.13x whole-launch gain); single points run from 1,054.0 to 3,672.3. Every point is outside noise and every check passed on every repeat, in one 203-minute Modal job.",
     "At 32,768 tokens neither side fits one row on the card, so that length is not measured. The two 16k points are one measurement, since the largest batch there is 1.",
   ],
   headroom: [
     "The step is still three to four times its kernel time at 1,024 tokens, so the next gain is fewer launches, not faster kernels. Generic elementwise and copy kernels are 37.6% of GPU time and about 29,600 launches per step; aten copy and mul alone are 42% of all launches.",
-    "The message gates are the largest remaining launch source, 5,184 per step. Fusing their fp32 round trips was built and reverted: it moved the loss at steps 2 and 3.",
-    "torch.compile and CUDA graphs would remove most of the rest, and reentrant checkpointing recomputes every layer's forward, a third of the step. All three are settings in the row's config, which the kit fixes.",
-    "Start-up is 55 to 63 s of every launch, about 70% of one at 1,024 tokens, batch 1, which is why the short batch-1 points gain about 10% end to end at most. The row does not score start-up.",
-    "The relative-position logits are computed as an fp32 tensor per layer and pass, the largest per-layer intermediate (100 MB at 1,024 tokens). Running it in bf16 or TF32 would change the logits.",
+    "The message gates remain the largest single launch source (5,184 launches per step).",
+    "torch.compile and CUDA graphs would remove most of the remaining eager launches, and reentrant checkpointing recomputes every layer's forward (~1/3 of the step); all three are fixed by the row's config.",
+    "Start-up takes 55–63 s per launch (~70% of a 78 s launch at 1k×1), capping whole-launch speedups to 1.01x at 1k×1 and 1.03x at 2k×1 (1.13x geometric mean across the row).",
+  ],
+  dropped: [
+    "Fusing the message-gate fp32 round trips (5,184 launches/step): built and reverted after it shifted loss at steps 2 and 3.",
+    "Running the relative-position logits (100 MB/layer fp32 intermediate at 1k tokens) in bf16 or TF32: rejected because lower precision alters the attention bias logits.",
   ],
   reproduce: [
     {
       label: "One point",
       code: "python scripts/benchmarks/reference/compare.py measure inkling2-mini-sft-lora-1gpu --point 4096x1",
-      note: "One H200, about 90 seconds per launch.",
+      note: "One H200, ~90 seconds for one launch of the current checkout.",
     },
     {
-      label: "The whole row",
+      label: "Full 3-repeat interleaved A/B",
       code: "python scripts/benchmarks/reference/compare.py run inkling2-mini-sft-lora-1gpu \\\n  --base f08583f65e4bb927f0f3d61d6d16daaa01ef7824 --repeats 3",
       note: "About 3.4 hours on one H200, including the largest-batch probes.",
     },
   ],
   reproduceNote:
-    "Run it in a checkout of f08583f65e4bb927f0f3d61d6d16daaa01ef7824 and in this branch, each with its own --root: the last line of both holds the same batch_digests_sha256. The branch adds CPU tests for every patch and GPU tests for both kernels: 135 targeted CPU tests, 50 fused-GLU GPU checks and 26 L2-clip GPU checks passed on the commits that introduced them.",
+    "For single-point verification, run compare.py measure in a checkout of f08583f65e4bb927f0f3d61d6d16daaa01ef7824 and in this branch with separate --root paths; both print the same batch_digests_sha256. compare.py run interleaves both commits automatically in one job. The branch also adds 135 targeted CPU tests, 50 fused-GLU GPU checks, and 26 L2-clip GPU checks.",
   platforms: [
     {
       name: "Modal",
-      use: "The profile, the A/B launches while the branch was built, and the official row, all on one H200.",
+      use: "Kernel profile, development A/B launches, kernel equivalence suites, and the official 3-repeat H200 row.",
     },
     {
       name: "Hugging Face Jobs",
-      use: "Kit rows on the cpu-xl flavor, 16 vCPU, for the shared tokenization work.",
+      use: "Kit rows on the cpu-xl flavor (16 vCPU) for the shared CPU tokenization work carried on this branch.",
     },
-    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
+    {
+      name: "Lovable",
+      use: "Built and published this public no-sign-in Halo results showcase (synced repo https://github.com/pavanmanishd/halo-writeups), featuring the cross-track benchmark comparison workbench, interactive stage/point ablation & phase-waterfall explorer, Amdahl run-length calculator, and live compare.py command & HALO_* flag builder.",
+    },
   ],
   buildsOn: [
     "PyTorch's fused RMSNorm, torch.nn.functional.rms_norm, which replaces Inkling 2's eager unweighted norm.",
@@ -368,7 +407,7 @@ export const optInkling: OptEntry = {
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra, used by the shared CPU work.",
   ],
   limits: [
-    "The gain is smallest at batch 1 on short rows: 1,024 and 2,048 tokens at batch 1 gain about 10%, where the larger points gain 24% to 27%. There the step is short and start-up dominates a launch.",
+    "Step gains are smallest at 1k×1 and 2k×1 (~10% vs. 24–27% at ≥ 4k tokens/step), where the remaining ~30,800 eager launches still keep the step CPU-bound; end-to-end launch gains there are 1–3% (1.01x and 1.03x) because 55 s of start-up dominates the 25-step launch.",
     "At 32,768 tokens neither the base nor this branch fits a row on one H200, so that length is not measured.",
     "The L2-clip kernels serve the release's three head-norm classes and the softcapped combine reads its bounds off the release's modules; a different Inkling variant would need the same checks.",
     "The L2-clip backward adds the scale gradient with atomics, so a full fine-tune with full determinism switched on would not replay bit for bit. LoRA freezes that scale, so this row is unaffected.",

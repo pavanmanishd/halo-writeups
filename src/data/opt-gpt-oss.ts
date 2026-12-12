@@ -21,24 +21,24 @@ export const optGptOss: OptEntry = {
   slug: "opt-gpt-oss",
   track: "optimization",
   plainWords: [
-    "Before a model trains, its text has to be prepared: read, turned into tokens, packed into training-length sequences and written to disk. This row times all of that on 16 CPUs over 100,000 web documents, using gpt-oss-20b's tokenizer.",
-    "The base handed documents to the tokenizer one at a time inside a general-purpose dataset map, filtered them in a second pass and packed them in a third. We cut the text into 32 slices that worker processes encode in batches of 4,096 with a faster Rust encoder, pack and write straight to disk. The dataset is identical, and the preparation runs 8.70 times faster.",
+    "Before a model trains, its text has to be read from disk, turned into tokens, packed into 4,096-token training rows, and saved back to disk. This row times all four steps on 16 CPUs over 100,000 web documents using gpt-oss-20b's tokenizer.",
+    "The base code fed documents to the tokenizer one at a time inside a dataset map, made a second full pass to filter them, and packed them in a third. We split the text into 32 slices that 16 worker processes encode in 4,096-document batches through a Rust encoder, pack in place, and stream directly to disk. The output is byte-identical and runs 8.70 times faster.",
   ],
   abstract: [
     cpuBaseAbstract("data-processing"),
-    "On gpt-oss-20b's tokenizer the base's bake takes 49.9 s: 4.7 s of loads, 36.6 s in the per-document map, 6.7 s in the filter pass, 1.5 s packing and 0.4 s writing. Its 16 workers burn 592 CPU-seconds, so the CPUs are busy and the cost is the per-document Python path.",
-    "This branch replaces the map with forked span workers that encode each 4,096-document batch in one call to gigatoken, checked against the Hugging Face tokenizer on every batch, write Arrow directly and then pack in the same workers. The loads overlap. The bake falls to 5.74 s and 22.4 CPU-seconds, 8.70x faster, and writes the same 21,652 packed rows.",
+    "On gpt-oss-20b's tokenizer, the base bake takes 49.93 s (592 CPU-seconds, ~11.9 busy CPUs): 4.73 s loading, 36.59 s in the per-document map, 6.72 s in the filter pass, 1.48 s packing, and 0.40 s writing — proving the bottleneck is per-document Python overhead rather than under-parallelism.",
+    "opt-gpt-oss, opt-gemma, and opt-nemotron share one modular halo/data span-worker + gigatoken implementation (measured independently per tokenizer). On gpt-oss-20b, the bake drops to 5.74 s and 22.4 CPU-seconds (8.70x faster, whole launch 70.7 → 26.7 s, 2.65x), leaving overlapped loads (2.79 s, 49% of the bake) and pure-Python packing (1.22 s) as the residual floor, while writing the exact same 21,652 packed rows (88,351,955 tokens).",
   ],
   inShort: [
-    "The base spent 43.3 of its 49.9 s in a per-document dataset map and a second filter pass, and packed through another map.",
-    "Forked workers now encode 32 byte-balanced spans in 4,096-document batches through gigatoken's bulk encoder, write Arrow directly, and pack whole 1,000-row units in the same workers. The loads overlap.",
-    "The bake runs 8.70x faster, 49.9 s to 5.74 s, on 22.4 CPU-seconds instead of 592. The packed dataset's content hash is the same in every launch of both sides.",
+    "The base spent 43.3 of its 49.9 s (87%) in a 16-worker per-document map and a separate filter pass, then packed through another map.",
+    "Forked workers now encode 32 byte-balanced spans in 4,096-document batches through gigatoken (fail-closed verified per batch against Hugging Face), stream Arrow directly, pack whole 1,000-row units in place, and overlap tokenizer and Parquet loads.",
+    "The bake runs 8.70x faster (49.93 → 5.74 s; 592 → 22.4 CPU-seconds; whole launch 2.65x) with identical packed digests on every repeat.",
   ],
   kpis: [
     {
       value: "8.70x",
       label: "Data processing",
-      detail: "2,002.9 → 17,424.6 documents/s over the sample",
+      detail: "2,002.9 → 17,424.6 rows/s over 100,000 documents",
     },
     {
       value: "2.65x",
@@ -56,6 +56,10 @@ export const optGptOss: OptEntry = {
       label: "Machine",
       value:
         "Hugging Face Jobs cpu-xl: 16 of the host's 64 CPUs pinned, 16 workers. The host's load average was about 29 during the run.",
+    },
+    {
+      label: "Head",
+      value: "Measured code commit 23c76d8f on branch opt-gptoss-final (manifest HEAD 7b255956)",
     },
     {
       label: "Sample",
@@ -86,7 +90,7 @@ export const optGptOss: OptEntry = {
   category: "data-processing",
   hardware: "16 pinned CPUs",
   summary:
-    "The bake tokenized one document per dataset-map call, filtered in a second pass and packed in a third. Forked span workers now encode 4,096-document batches through gigatoken, write Arrow and pack in place: 49.9 s to 5.74 s, the same packed rows.",
+    "Forked span workers with 4,096-document gigatoken bulk encoding, overlapped loads, and in-worker Arrow packing cut gpt-oss-20b data processing from 49.93 s to 5.74 s (8.70x) with byte-identical packed rows.",
   unit: "rows/s",
   pointNoun: "sample",
   branch: "opt-gptoss-final",
@@ -102,15 +106,62 @@ export const optGptOss: OptEntry = {
     tokenizeBase: 43.307,
     tokenizeOurs: 1.479,
     tokenizeNote:
-      "Base: the per-document map (36.6 s) and the filter pass (6.7 s). This branch: the span workers' encode and Arrow write, with rejects dropped on the way.",
+      "Base: the per-document map (36.59 s) and the filter pass (6.72 s). This branch: the span workers' encode and Arrow write (1.48 s, 29.3x faster), dropping rejects inline.",
     restNote: "Loads 4.73 → 2.79 s, packing 1.48 → 1.22 s, the final write 0.40 → 0.25 s.",
   }),
+  cpuPhases: [
+    {
+      stage: "Loads (Parquet + tokenizer)",
+      baseS: 4.726,
+      headS: 2.785,
+      note: "1.7x — direct Arrow Parquet read overlapped with tokenizer load; now 49% of the bake",
+    },
+    {
+      stage: "Tokenize + filter",
+      baseS: 43.307,
+      headS: 1.479,
+      note: "29.3x — base map (36.588 s) + filter (6.719 s) replaced by 16 forked span workers + gigatoken",
+    },
+    {
+      stage: "BFD packing",
+      baseS: 1.481,
+      headS: 1.221,
+      note: "1.2x — whole 1,000-row units packed in forked workers straight to Arrow",
+    },
+    {
+      stage: "Arrow write",
+      baseS: 0.398,
+      headS: 0.252,
+      note: "1.6x — direct Arrow output instead of datasets save_to_disk",
+    },
+  ],
+  anatomy: [
+    {
+      point: "whole sample (100,000 documents)",
+      base: [
+        { label: "Start-up & hashing", seconds: 20.8 },
+        { label: "Loads", seconds: 4.7 },
+        { label: "Tokenize + filter", seconds: 43.3 },
+        { label: "Pack + write", seconds: 1.9 },
+      ],
+      ours: [
+        { label: "Start-up & hashing", seconds: 20.9 },
+        { label: "Loads", seconds: 2.8 },
+        { label: "Tokenize + filter", seconds: 1.5 },
+        { label: "Pack + write", seconds: 1.5 },
+      ],
+    },
+  ],
+  anatomyTitle:
+    "Tokenize + filter drops 29.3x (43.3 → 1.5 s); overlapped loads now make up nearly half of the 5.74 s bake",
+  anatomyCaption:
+    "Median launch per side (base: 70.7 s; head: 26.7 s). Start-up & hashing sits outside the kit's bake clock (Python/Halo imports, SHA-256 input/digest hashing, and teardown).",
   points,
   changes: [
     {
       ...spanWorkers("data-processing"),
       effect:
-        "Together with packing in the workers, 3.03x on the old clock, before gigatoken. The 6.7 s filter pass is gone entirely.",
+        "Together with packing in the workers, 3.03x on the old clock, before gigatoken. The 6.72 s filter pass is gone entirely.",
     },
     {
       ...bulkEncoder,
@@ -154,41 +205,49 @@ export const optGptOss: OptEntry = {
     "The packed dataset's content hash, 9382032f…17982f over the input_ids and seq_lengths columns, is the same in all eight launches: three per side and both warm-ups. The inputs and batch_digests checks pass on every repeat.",
     "Both sides read 100,000 documents and write 21,652 packed rows holding 88,351,955 tokens, in the same order.",
     "The intermediate token rows no longer carry an all-ones attention mask, since packing drops the column anyway.",
-    "The speedup is the bake's: the training step that later reads this dataset does not change.",
+    "This optimization speeds up offline CPU dataset preparation only; GPU training step time is unchanged.",
   ],
   runNotes: [
-    "Bake per launch, base: 49.928, 53.412 and 48.771 s; this branch: 5.739, 5.477 and 6.044 s. Launch to exit: 70.7, 73.7 and 69.0 s against 27.0, 26.5 and 26.7 s.",
-    "The kit's noise margin for this row was 19.7%; the gain is far outside it. The whole-launch check needed 23.1 s saved and got 44.0 s.",
+    "Bake per launch, base: 49.928, 53.412 and 48.771 s; this branch: 5.739, 5.477 and 6.044 s (warm-up 6.791 s, warm-up/median ratio 1.18x vs. 4.0x limit). Launch to exit: 70.7, 73.7 and 69.0 s against 27.0, 26.5 and 26.7 s.",
+    "The kit's noise margin for this row was 19.7%; the +770.0% gain is far outside it. The whole-launch check needed 23.1 s saved and got 44.0 s.",
   ],
   headroom: [
-    "Of the 5.74 s bake, 2.79 s is now the tokenizer load and the sample read, 1.48 s encoding and 1.22 s packing. The next gain is in the loads.",
+    "Of the 5.74 s bake, 2.79 s (49%) is now the tokenizer load and the sample read, 1.48 s encoding, 1.22 s packing, and 0.25 s writing. The next large gain is in the loads.",
     "The bake uses 22.4 CPU-seconds in 5.74 s, about 3.9 of the 16 CPUs on average. Packing runs in parallel units but each unit is still pure Python.",
     "About 21 s of each 26.7 s launch is outside the bake: imports, hashing the sample and tokenizer files, the digest pass and teardown. The row does not score it, and this branch did not change it.",
   ],
   dropped: cpuDropped,
   reproduce: [
     {
-      label: "The row",
+      label: "One launch",
       code: "python scripts/benchmarks/reference/compare.py measure \\\n  gpt-oss-20b-data-processing-cpu16",
-      note: "CPU only, 16 CPUs, about 7 minutes for three launches per side and the warm-ups.",
+      note: "CPU only, 16 pinned CPUs, under 1 minute for one launch of the current checkout.",
+    },
+    {
+      label: "Full 3-repeat interleaved A/B",
+      code: "python scripts/benchmarks/reference/compare.py run \\\n  gpt-oss-20b-data-processing-cpu16 \\\n  --base f08583f65e4bb927f0f3d61d6d16daaa01ef7824 --repeats 3",
+      note: "CPU only, 16 pinned CPUs, ~7.5 minutes for 1 warm-up + 3 measured launches per side.",
     },
   ],
   reproduceNote:
-    "Run it in a checkout of f08583f65e4bb927f0f3d61d6d16daaa01ef7824 and in this branch, a cold launch per repeat. Install Halo with the gigatoken extra; without it the chunk dictionary runs instead, slower.",
+    "Uses gigatoken 0.9.0 as pre-installed in the Halo competition image (or via Halo's optional gigatoken extra); without it, the fail-closed chunk-dictionary encoder runs instead, slower. Run compare.py measure in separate checkouts for a single-launch check, or compare.py run for the full interleaved A/B in one job.",
   platforms: [
     { name: "Modal", use: "Intermediate 16-CPU A/B launches while the change was built." },
     {
       name: "Hugging Face Jobs",
-      use: "Most intermediate rows and the final measurement, on a cpu-xl node with 16 CPUs pinned.",
+      use: "Most intermediate rows and the final 3-repeat official measurement on a cpu-xl node with 16 CPUs pinned.",
     },
-    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
+    {
+      name: "Lovable",
+      use: "Built and published this public no-sign-in Halo results showcase (synced repo https://github.com/pavanmanishd/halo-writeups), featuring the cross-track benchmark comparison workbench, interactive CPU stage/point ablation & phase-waterfall explorer, Amdahl run-length calculator, and live compare.py command builder.",
+    },
   ],
   buildsOn: [
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra: span batches are encoded through its bulk encoder, behind a per-batch check against Hugging Face's tokenizer.",
   ],
   limits: [
     "Measured on 16 pinned CPUs of a shared host, with a cold launch per repeat. Ratios between hosts moved by up to 2x during development; the final number is one job.",
-    "gigatoken is an optional extra. Without it the chunk-dictionary path runs, slower.",
-    "The same preparation code is entered on the CPU rows of several tracks, and each is measured on its own row with its own tokenizer.",
+    "gigatoken is an optional extra (pre-installed in the Halo image). Without it the fail-closed chunk-dictionary path runs, slower.",
+    "The same modular halo/data preparation code is entered on the CPU rows of opt-gpt-oss, opt-gemma, and opt-nemotron, each measured independently on its own row and tokenizer.",
   ],
 };

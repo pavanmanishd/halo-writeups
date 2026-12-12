@@ -1,8 +1,10 @@
 import type { Change, Phase } from "./types";
 
 /**
- * What the four CPU entries share: the base's bake, the span-worker branch and its checks.
- * Each entry file adds its own numbers.
+ * What the three shared-pipeline CPU entries (opt-gpt-oss, opt-gemma, opt-nemotron) share:
+ * the base's bake, the forked span-worker + gigatoken branch, and its fail-closed checks.
+ * opt-mistral imports only the base description and stage-phase helper because its fast path
+ * is an original C11+pthreads engine.
  */
 
 export const cpuSample =
@@ -11,9 +13,9 @@ export const cpuSample =
 export function cpuBaseAbstract(kind: "tokenization" | "data-processing"): string {
   const pack =
     kind === "data-processing"
-      ? " The data-processing row then packs the token rows into 4,096-token sequences with best-fit decreasing, 1,000 rows at a time, and saves the dataset."
+      ? " It then packs the token rows into 4,096-token sequences with best-fit decreasing, 1,000 rows per unit, and saves the dataset."
       : "";
-  return `The kit's row runs Halo's dataset bake on 16 pinned CPUs over ${cpuSample}. On the base the bake loads the tokenizer, then reads the sample through datasets, which writes it to a cache file and reads it back. It maps a Python function over the documents in 16 worker processes, one tokenizer call per document, and then makes a second full pass to filter out rejected documents.${pack} The clock covers everything from the tokenizer load to the last write.`;
+  return `This row times Halo's dataset bake on 16 pinned CPUs over ${cpuSample}. On the base, Halo loads the tokenizer, reads the sample through datasets (copying to and from a cache shard), maps a Python function over 16 worker processes with one tokenizer call per document, and runs a second full pass to drop rejected rows.${pack} The kit's clock covers everything from the tokenizer load to the last write.`;
 }
 
 export const cpuInShortCorrectness =
@@ -25,17 +27,17 @@ export const spanWorkers = (kind: "tokenization" | "data-processing"): Change =>
     kind === "data-processing"
       ? "On the base, the per-document map is about three quarters of the bake and the filter pass another eighth. Each of the 16 map workers unpickles the tokenizer, calls it once per document, and writes a cache shard that datasets then reads back and concatenates."
       : "On the base, the per-document map is about three quarters of the clock and the filter pass another sixth. Each of the 16 map workers unpickles the tokenizer, calls it once per document, and writes a cache shard that datasets then reads back and concatenates.",
-  how: "The text column is read once as Arrow and cut into 32 spans of about equal UTF-8 bytes, twice the worker count, so a worker that draws short documents takes another span instead of idling. Forked workers inherit the tokenizer instead of unpickling it, encode 4,096 documents per call, drop rejected documents as they write, and stream each span to its own Arrow file. The parent memory-maps the files back in order. A manifest written last names the files, so the cache is the same at any worker count, and a worker that dies raises an error instead of hanging the bake.",
+  how: "The text column is read once as Arrow and cut into 32 spans of about equal UTF-8 bytes, twice the worker count, so a worker that finishes an easier span picks up another rather than idling at a barrier. Forked workers inherit the tokenizer instead of unpickling it, encode 4,096 documents per call, drop rejected documents inline, and stream each span to its own Arrow file. The parent memory-maps the files back in deterministic order via a trailing manifest, keeping output and cache keys independent of worker count; a worker that dies raises instead of hanging.",
   numerics:
-    "None. Rows come back in the original order, and rejected documents are dropped by the same rule, so the separate filter pass has nothing left to do and is skipped.",
+    "None. Rows return in their original order and rejected documents follow the same rule, so the separate filter pass has nothing left to do and is skipped.",
 });
 
 export const bulkEncoder: Change = {
   what: "gigatoken's bulk encoder behind the hf backend",
-  why: "Even batched, the Hugging Face tokenizer returns Python lists of ints that are then converted to Arrow, a per-token cost on the 88 to 105 million tokens a row produces.",
-  how: "Each 4,096-document batch is encoded in one call to gigatoken, a Rust batch tokenizer built from the same tokenizer.json, single-threaded inside each worker, with the ids written straight into numpy arrays. The row still runs the pinned hf backend; gigatoken sits behind it. Its Rust handle is built on a thread that starts when the tokenizer loads.",
+  why: "Even batched, the Hugging Face tokenizer returns Python lists of ints that are then converted to Arrow, a per-token cost across the 88 to 105 million tokens a row produces.",
+  how: "Each 4,096-document batch is encoded in one call to gigatoken, a Rust batch tokenizer built from the same tokenizer.json, single-threaded inside each worker, writing token IDs straight into numpy arrays behind Halo's pinned hf backend. A background thread initializes the Rust handle in parallel with Hugging Face tokenizer and Parquet loading, hiding handle-construction latency.",
   numerics:
-    "Fails closed. At load, gigatoken must reproduce the Hugging Face ids on a probe set of awkward strings and every special token, or it is not used. On every batch, 8 evenly spaced documents plus the first and last are encoded again by the Hugging Face tokenizer; one mismatch turns gigatoken off for the rest of the run.",
+    "Fails closed. At load, gigatoken must reproduce the Hugging Face IDs on a probe set of awkward strings and every special token, or it is not used. On every batch, 8 evenly spaced documents plus the first and last are re-encoded by the Hugging Face tokenizer; one mismatch turns gigatoken off for the rest of the run.",
 };
 
 export const chunkDictionary: Change = {

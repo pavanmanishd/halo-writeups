@@ -21,24 +21,24 @@ export const optGemma: OptEntry = {
   slug: "opt-gemma",
   track: "optimization",
   plainWords: [
-    "Before a model trains, its text has to be prepared: read, turned into tokens, packed into training-length sequences and written to disk. This row times all of that on 16 CPUs over 100,000 web documents, using Gemma 4's tokenizer.",
-    "It is the same code as the gpt-oss entry, measured on a different tokenizer. Worker processes encode the text in large batches with a faster Rust encoder, pack it and write it straight to disk. The dataset is identical, and the preparation runs 6.19 times faster. Gemma's tokenizer takes longer to load, and that load is now half of what is left.",
+    "Before a model trains, its text has to be read from disk, turned into tokens, packed into 4,096-token training rows, and saved back to disk. This row times all four steps on 16 CPUs over 100,000 web documents using Gemma 4's tokenizer.",
+    "It runs the same preparation pipeline as our gpt-oss entry on Gemma 4's tokenizer: 16 worker processes encode 4,096-document batches through a Rust encoder, pack sequences in place, and stream directly to disk. The output is byte-identical and runs 6.19 times faster, with Gemma's heavy tokenizer load now accounting for half of what remains.",
   ],
   abstract: [
     cpuBaseAbstract("data-processing"),
-    "On Gemma 4's tokenizer the base's bake takes 49.7 s: 7.1 s of loads, 34.1 s in the per-document map, 6.7 s in the filter pass, 1.3 s packing and 0.4 s writing. Its 16 workers burn 475 CPU-seconds.",
-    "This branch is the same span-worker bake as the gpt-oss entry: forked workers encode each 4,096-document batch in one call to gigatoken, checked against the Hugging Face tokenizer on every batch, write Arrow directly and pack in place, while the loads overlap. The bake falls to 8.03 s and 36.4 CPU-seconds, 6.19x faster, and writes the same 22,159 packed rows. The gain is smaller than on gpt-oss because Gemma's tokenizer load, 4.2 s even overlapped, is now 52% of the bake.",
+    "On Gemma 4's tokenizer, the base bake takes 49.71 s (475 CPU-seconds on the median launch): 7.10 s loading Gemma's large vocabulary and Parquet file, 34.14 s in the per-document map, 6.69 s in the filter pass, 1.31 s packing, and 0.45 s writing.",
+    "This track runs the exact same modular halo/data span-worker + gigatoken codebase as opt-gpt-oss and opt-nemotron, exposing a clean comparative bottleneck: the bake drops to 8.03 s and 36.4 CPU-seconds (6.19x faster, whole launch 71.7 → 28.8 s, 2.49x), writing the identical 22,159 packed rows (90,458,604 tokens). The gain is lower than gpt-oss's 8.70x strictly because Gemma 4's Python tokenizer load (4.20 s even overlapped) is now 52% of the entire bake and its per-token encode takes 2.39 s vs. 1.48 s.",
   ],
   inShort: [
-    "The base spent 40.8 of its 49.7 s in a per-document dataset map and a second filter pass, and 7.1 s loading Gemma's large tokenizer and the sample.",
-    "Forked workers now encode 32 byte-balanced spans in 4,096-document batches through gigatoken's bulk encoder, write Arrow directly, and pack whole 1,000-row units in the same workers. The loads overlap.",
-    "The bake runs 6.19x faster, 49.7 s to 8.03 s, on 36.4 CPU-seconds instead of 475. The packed dataset's content hash is the same in every launch of both sides.",
+    "The base spent 40.83 s of 49.71 s in a per-document map + filter pass, plus 7.10 s loading Gemma 4's large tokenizer and Parquet sample.",
+    "Sharing the same modular halo/data span-worker + gigatoken pipeline as opt-gpt-oss and opt-nemotron cuts tokenize + filter 17.1x (40.83 → 2.39 s) and overlaps loads (7.10 → 4.20 s).",
+    "Data processing runs 6.19x faster (49.71 → 8.03 s; whole launch 2.49x) with identical packed digests on every repeat; Gemma's tokenizer load is now 52% of the remaining clock.",
   ],
   kpis: [
     {
       value: "6.19x",
       label: "Data processing",
-      detail: "2,011.7 → 12,453.3 documents/s over the sample",
+      detail: "2,011.7 → 12,453.3 rows/s over 100,000 documents",
     },
     {
       value: "2.49x",
@@ -48,7 +48,7 @@ export const optGemma: OptEntry = {
     {
       value: "52%",
       label: "Left in the loads",
-      detail: "4.2 s of the 8.03 s bake is loading the tokenizer and the sample",
+      detail: "4.20 s of the 8.03 s bake is loading the tokenizer and sample",
     },
   ],
   setup: [
@@ -56,6 +56,10 @@ export const optGemma: OptEntry = {
       label: "Machine",
       value:
         "Hugging Face Jobs cpu-xl: 16 of the host's 64 CPUs pinned, 16 workers. The host's load average was about 29 during the run.",
+    },
+    {
+      label: "Head",
+      value: "Measured code commit 23c76d8f on branch opt-gemma-final (manifest HEAD d04c43d4)",
     },
     {
       label: "Sample",
@@ -86,7 +90,7 @@ export const optGemma: OptEntry = {
   category: "data-processing",
   hardware: "16 pinned CPUs",
   summary:
-    "The same span-worker bake as the gpt-oss entry, on Gemma 4's tokenizer: 49.7 s to 8.03 s with the same packed rows. The tokenizer load is now half of what remains.",
+    "The same modular span-worker + gigatoken bake as opt-gpt-oss cuts Gemma 4 data processing from 49.71 s to 8.03 s (6.19x) with byte-identical packed rows, exposing Gemma's 4.20 s tokenizer load as 52% of what remains.",
   unit: "rows/s",
   pointNoun: "sample",
   branch: "opt-gemma-final",
@@ -102,15 +106,62 @@ export const optGemma: OptEntry = {
     tokenizeBase: 40.832,
     tokenizeOurs: 2.386,
     tokenizeNote:
-      "Base: the per-document map (34.1 s) and the filter pass (6.7 s). This branch: the span workers' encode and Arrow write, with rejects dropped on the way.",
+      "Base: the per-document map (34.14 s) and the filter pass (6.69 s). This branch: the span workers' encode and Arrow write (2.39 s, 17.1x faster), dropping rejects inline.",
     restNote: "Loads 7.10 → 4.20 s, packing 1.31 → 1.16 s, the final write 0.45 → 0.29 s.",
   }),
+  cpuPhases: [
+    {
+      stage: "Loads (Parquet + tokenizer)",
+      baseS: 7.1,
+      headS: 4.196,
+      note: "1.7x — Gemma 4's large tokenizer load stays 52% of the remaining 8.03 s bake",
+    },
+    {
+      stage: "Tokenize + filter",
+      baseS: 40.832,
+      headS: 2.386,
+      note: "17.1x — base map (34.143 s) + filter (6.689 s) replaced by forked span workers + gigatoken",
+    },
+    {
+      stage: "BFD packing",
+      baseS: 1.308,
+      headS: 1.155,
+      note: "1.1x — whole 1,000-row units packed in forked workers straight to Arrow",
+    },
+    {
+      stage: "Arrow write",
+      baseS: 0.445,
+      headS: 0.29,
+      note: "1.5x — direct Arrow output instead of datasets save_to_disk",
+    },
+  ],
+  anatomy: [
+    {
+      point: "whole sample (100,000 documents)",
+      base: [
+        { label: "Start-up & hashing", seconds: 22.0 },
+        { label: "Loads", seconds: 7.1 },
+        { label: "Tokenize + filter", seconds: 40.8 },
+        { label: "Pack + write", seconds: 1.8 },
+      ],
+      ours: [
+        { label: "Start-up & hashing", seconds: 20.8 },
+        { label: "Loads", seconds: 4.2 },
+        { label: "Tokenize + filter", seconds: 2.4 },
+        { label: "Pack + write", seconds: 1.4 },
+      ],
+    },
+  ],
+  anatomyTitle:
+    "Tokenize + filter drops 17.1x (40.8 → 2.4 s), leaving Gemma 4's 4.2 s tokenizer load as half the bake",
+  anatomyCaption:
+    "Median launch per side (base: 71.7 s; head: 28.8 s). Start-up & hashing sits outside the kit's bake clock (Python/Halo imports, SHA-256 input/digest hashing, and teardown).",
   points,
   changes: [
     {
       ...spanWorkers("data-processing"),
       effect:
-        "Together with packing in the workers, 3.64x on the old clock, before gigatoken. The 6.7 s filter pass is gone entirely.",
+        "Together with packing in the workers, 3.64x on the old clock, before gigatoken. The 6.69 s filter pass is gone entirely.",
     },
     {
       ...bulkEncoder,
@@ -124,7 +175,7 @@ export const optGemma: OptEntry = {
     {
       ...loads,
       effect:
-        "The loads went from 7.10 s to 4.20 s. Gemma's tokenizer is the slowest of the four CPU rows to load, so even overlapped it is now 52% of the bake.",
+        "The loads went from 7.10 s to 4.20 s. Gemma's tokenizer is the slowest of these CPU rows to load, so even overlapped it is now 52% of the bake.",
     },
     chunkDictionary,
   ],
@@ -143,41 +194,49 @@ export const optGemma: OptEntry = {
     "The packed dataset's content hash, b0ebb908…bcd2a1 over the input_ids and seq_lengths columns, is the same in all eight launches: three per side and both warm-ups. The inputs and batch_digests checks pass on every repeat.",
     "Both sides read 100,000 documents and write 22,159 packed rows holding 90,458,604 tokens, in the same order.",
     "The intermediate token rows no longer carry an all-ones attention mask, since packing drops the column anyway.",
-    "The speedup is the bake's: the training step that later reads this dataset does not change.",
+    "This optimization speeds up offline CPU dataset preparation only; GPU training step time is unchanged.",
   ],
   runNotes: [
-    "Bake per launch, base: 52.385, 49.520 and 49.708 s; this branch: 8.030, 8.545 and 7.972 s. Launch to exit: 74.7, 71.6 and 71.7 s against 29.0, 28.6 and 28.8 s.",
-    "The kit's noise margin for this row was 11.7%; the gain is far outside it. The whole-launch check needed 21.3 s saved and got 42.9 s.",
+    "Bake per launch, base: 52.385, 49.520 and 49.708 s; this branch: 8.030, 8.545 and 7.972 s (warm-up 8.393 s, warm-up/median ratio 1.05x vs. 4.0x limit). Launch to exit: 74.7, 71.6 and 71.7 s against 29.0, 28.6 and 28.8 s.",
+    "The kit's noise margin for this row was 11.7%; the +519.0% gain is far outside it. The whole-launch check needed 21.3 s saved and got 42.9 s.",
   ],
   headroom: [
-    "Of the 8.03 s bake, 4.20 s is now the tokenizer load and the sample read, 2.39 s encoding and 1.16 s packing. Loading Gemma's tokenizer faster is the one large gain left inside the clock.",
-    "The bake uses 36.4 CPU-seconds in 8.03 s, about 4.5 of the 16 CPUs on average, so most of the machine waits while the tokenizer loads.",
+    "Bypassing Python AutoTokenizer load for Gemma 4's large vocabulary (4.20 s, 52% of the 8.03 s bake; encoding is 2.39 s and packing 1.16 s) is the single dominant remaining bottleneck — the exact bottleneck our C11 mmap proxy eliminates on opt-mistral.",
+    "On the median launch, the bake uses 36.4 CPU-seconds in 8.03 s versus 475 CPU-seconds on the base (~9.6 → 4.5 busy CPUs on the median launch; median process-tree share 0.61 → 0.27), so most cores idle while the tokenizer loads.",
     "About 21 s of each 28.8 s launch is outside the bake: imports, hashing the sample and tokenizer files, the digest pass and teardown. The row does not score it, and this branch did not change it.",
   ],
   dropped: cpuDropped,
   reproduce: [
     {
-      label: "The row",
+      label: "One launch",
       code: "python scripts/benchmarks/reference/compare.py measure \\\n  gemma4-26b-a4b-data-processing-cpu16",
-      note: "CPU only, 16 CPUs, about 7 minutes for three launches per side and the warm-ups.",
+      note: "CPU only, 16 pinned CPUs, under 1 minute for one launch of the current checkout.",
+    },
+    {
+      label: "Full 3-repeat interleaved A/B",
+      code: "python scripts/benchmarks/reference/compare.py run \\\n  gemma4-26b-a4b-data-processing-cpu16 \\\n  --base f08583f65e4bb927f0f3d61d6d16daaa01ef7824 --repeats 3",
+      note: "CPU only, 16 pinned CPUs, ~7.6 minutes for 1 warm-up + 3 measured launches per side.",
     },
   ],
   reproduceNote:
-    "Run it in a checkout of f08583f65e4bb927f0f3d61d6d16daaa01ef7824 and in this branch, a cold launch per repeat. Install Halo with the gigatoken extra; without it the chunk dictionary runs instead, slower.",
+    "Uses gigatoken 0.9.0 as pre-installed in the Halo competition image (or via Halo's optional gigatoken extra); without it, the fail-closed chunk-dictionary encoder runs instead, slower. Run compare.py measure in separate checkouts for a single-launch check, or compare.py run for the full interleaved A/B in one job.",
   platforms: [
     { name: "Modal", use: "Intermediate 16-CPU A/B launches while the change was built." },
     {
       name: "Hugging Face Jobs",
-      use: "Most intermediate rows and the final measurement, on a cpu-xl node with 16 CPUs pinned.",
+      use: "Most intermediate rows and the final 3-repeat official measurement on a cpu-xl node with 16 CPUs pinned.",
     },
-    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
+    {
+      name: "Lovable",
+      use: "Built and published this public no-sign-in Halo results showcase (synced repo https://github.com/pavanmanishd/halo-writeups), featuring the cross-track benchmark comparison workbench, interactive CPU stage/point ablation & phase-waterfall explorer, Amdahl run-length calculator, and live compare.py command builder.",
+    },
   ],
   buildsOn: [
     "gigatoken 0.9.0, the Rust batch tokenizer Halo takes as an optional extra: span batches are encoded through its bulk encoder, behind a per-batch check against Hugging Face's tokenizer.",
   ],
   limits: [
     "Measured on 16 pinned CPUs of a shared host, with a cold launch per repeat. Ratios between hosts moved by up to 2x during development; the final number is one job.",
-    "gigatoken is an optional extra. Without it the chunk-dictionary path runs, slower.",
-    "The same preparation code is entered on the CPU rows of several tracks, and each is measured on its own row with its own tokenizer.",
+    "gigatoken is an optional extra (pre-installed in the Halo image). Without it the fail-closed chunk-dictionary path runs, slower.",
+    "The same modular halo/data preparation code is entered on the CPU rows of opt-gpt-oss, opt-gemma, and opt-nemotron, each measured independently on its own row and tokenizer.",
   ],
 };

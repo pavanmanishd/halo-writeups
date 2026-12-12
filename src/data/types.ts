@@ -139,6 +139,25 @@ export interface Command {
   note?: string;
 }
 
+/** A real HALO_* environment switch exposed by a branch for interactive repro building. */
+export interface OptSwitch {
+  env: string;
+  defaultVal: string;
+  offVal: string;
+  label: string;
+  impact: string;
+  /** True when the switch must be passed explicitly on the CLI (opt-in); false/omitted when default-on. */
+  optIn?: boolean;
+}
+
+/** One inside-the-clock stage of a CPU preparation row, base against this branch. */
+export interface CpuPhase {
+  stage: string;
+  baseS: number;
+  headS: number;
+  note?: string;
+}
+
 export interface OptEntry {
   slug: string;
   track: Track;
@@ -219,6 +238,12 @@ export interface OptEntry {
   memoryTitle?: string;
   /** The checkpointing plan's memory budget, drawn on the memory chart. */
   memoryBudget?: number;
+  /** Total decoder layers of the model, so checkpoint-plan captions avoid hardcoding a count. */
+  totalLayers?: number;
+  /** Per-stage CPU bake breakdown inside the kit's clock, for CPU phase visualizations. */
+  cpuPhases?: CpuPhase[];
+  /** Verified HALO_* environment switches for the interactive compare.py command builder. */
+  switches?: OptSwitch[];
   /** What the branch adds on top, beyond the headline change. */
   extras?: string[];
   differences: string[];

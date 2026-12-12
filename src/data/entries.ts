@@ -10,13 +10,18 @@ import { optMistral } from "./opt-mistral";
 import { optNemotron } from "./opt-nemotron";
 import type { EntryCard, FtEntry, OptEntry } from "./types";
 
+/**
+ * Ordered with strongest verified headline entries first:
+ * Mistral Small 4 (35.43× CPU), Qwen3-4B GRPO (3.10× H200), Muse Glimmer 30B (1.93× H200 + 32k),
+ * followed by the remaining CPU and GPU optimization tracks.
+ */
 export const optEntries: OptEntry[] = [
-  optNemotron,
-  optMeta,
   optMistral,
+  optHf,
+  optMeta,
+  optNemotron,
   optGptOss,
   optGemma,
-  optHf,
   optInkling,
 ];
 
@@ -41,23 +46,24 @@ export function phasePointOf(entry: OptEntry) {
 }
 
 const optNames: Record<string, string> = {
-  "opt-nemotron": "Nemotron 3.5 Lightning",
-  "opt-meta": "Muse Glimmer 30B",
   "opt-mistral": "Mistral Small 4",
+  "opt-hf": "Qwen3-4B offline GRPO",
+  "opt-meta": "Muse Glimmer 30B",
+  "opt-nemotron": "Nemotron 3.5 Lightning",
   "opt-gpt-oss": "gpt-oss-20b",
   "opt-gemma": "Gemma 4 26B-A4B",
-  "opt-hf": "Qwen3-4B offline GRPO",
   "opt-inkling": "Inkling-2-Mini",
 };
 
 const optNotes: Record<string, string> = {
-  "opt-nemotron": "Tokenizing raw text on 16 CPUs",
-  "opt-meta": "LoRA fine-tuning steps on one H200",
-  "opt-mistral": "Building the training dataset on 16 CPUs",
-  "opt-gpt-oss": "Building the training dataset on 16 CPUs",
-  "opt-gemma": "Building the training dataset on 16 CPUs",
-  "opt-hf": "Reinforcement-learning steps and start-up on one H200",
-  "opt-inkling": "LoRA fine-tuning steps on one H200",
+  "opt-mistral": "16-CPU data pipeline: original C11+pthreads Parquet, mmap BPE, and BFD packing",
+  "opt-hf": "1× H200 RL steps & start-up: FA3 varlen, batch-1 CUDA graph, planned checkpointing",
+  "opt-meta":
+    "1× H200 30B LoRA SFT: memory-planned checkpointing + gated FP8 base; fits 32k where base OOMs",
+  "opt-nemotron": "16-CPU tokenization: forked span workers, bulk Rust BPE, direct Arrow output",
+  "opt-gpt-oss": "16-CPU data pipeline: forked span workers, bulk Rust BPE, in-worker packing",
+  "opt-gemma": "16-CPU data pipeline: forked span workers + overlapped tokenizer load",
+  "opt-inkling": "1× H200 LoRA SFT: fused softcapped SwiGLU and step-path kernel cuts",
 };
 
 /** Plain names for the manifest's category keys. */
@@ -85,9 +91,14 @@ const ftNames: Record<string, string> = {
   "ft-hf": "Qwen3-4B",
 };
 
+const ftHeadlines: Record<string, string> = {
+  "ft-mistral": "9.1% → 70.7%",
+  "ft-hf": "0.0% → 77.8%",
+};
+
 const ftNotes: Record<string, string> = {
-  "ft-mistral": "Bytecode to source, exact match on packages it never saw",
-  "ft-hf": "Regression tests for game patches, scored by replaying them",
+  "ft-mistral": "CPython 3.12 bytecode → compiler-verified source (65.5% fresh, +6.7 pp general)",
+  "ft-hf": "Two-build game-patch regression tests, simulator-replayed (0 semantic forgetting)",
 };
 
 export const ftCards: EntryCard[] = ftEntries.map((entry) => ({
@@ -95,7 +106,7 @@ export const ftCards: EntryCard[] = ftEntries.map((entry) => ({
   route: `/${entry.slug}`,
   track: entry.track,
   name: ftNames[entry.slug] ?? entry.title,
-  headline: entry.headline.after,
+  headline: ftHeadlines[entry.slug] ?? `${entry.headline.before} → ${entry.headline.after}`,
   what: ftNotes[entry.slug] ?? "",
   row: entry.slug,
   category: "sft, LoRA",
@@ -106,16 +117,9 @@ export const entryCards: EntryCard[] = [...ftCards, ...optCards];
 export const overview = {
   title: "Halo writeups",
   standfirst:
-    "White Circle's Halo competition asked teams to train and measure models on Halo, a training toolkit. We entered seven optimization tracks, which make a training workload run faster, and two post-training tracks, which teach a small model a new task. Each page below is the writeup for one entry, with the numbers as the kit printed them.",
+    "Nine entries for White Circle's Halo competition: seven training and data-pipeline optimizations (up to 35.43× on 16-CPU data processing, 3.10× on H200 offline GRPO, and 1.93× on 30B LoRA SFT) and two post-trained small models with deterministic verifiers (Ministral-3-8B bytecode decompilation, 9.1% → 70.7%; Qwen3-4B game-patch regression testing, 0.0% → 77.8%). Every number below comes from paired base-vs.-branch runs or compiler and simulator checks with full logs archived.",
   paragraphs: [
-    "An optimization entry takes one of the competition's reference workloads, a row, and makes Halo run it faster. Both versions run in the same job on the same machine, and the kit's checks must still pass: the same batches and losses inside the base's band on GPU rows, the same output on the CPU rows.",
-    "A post-training entry teaches a small open model a task whose answers a program can check, then reports its score before and after on items it never saw in training.",
-    "Every number on these pages comes from a kit run or an eval whose report we keep. Where something was not measured, the page says so instead of estimating it.",
-  ],
-  stats: [
-    { label: "Tracks entered", value: "9" },
-    { label: "Optimization entries", value: "7" },
-    { label: "Post-training entries", value: "2" },
-    { label: "Base commit", value: "f08583f6" },
+    "Optimization entries compare our branch against the unchanged base commit side by side in the same job, scored by geometric mean across all fitted workload points with every Halo correctness check passing (identical batch digests and in-band losses on GPU; bit-identical output hashes on CPU).",
+    "Post-training entries report deterministic program-checked accuracy on held-out and fresh splits across three seeds alongside general-capability retention checks. Where a check was not run or a stage regressed (such as our offline GRPO experiment on ft-mistral), the page reports it directly.",
   ],
 };

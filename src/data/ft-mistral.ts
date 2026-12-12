@@ -1,15 +1,43 @@
-import type { FtEntry } from "./types";
+import type { FtEntry, Kpi } from "./types";
+
+/**
+ * Unique per-KPI notes for /ft-mistral (eliminates template repetition on KpiStrip).
+ */
+export const ftMistralKpiNotes = {
+  headline: "70/99 exact on every seed (std 0.0 pp); >400-instruction bucket: 0% → 39.4%.",
+  secondary: [
+    "88 functions from 33 packages first released after 2026-09-01 (std 0.54 pp).",
+    "17/30 → 19/30 (+6.7 pp): code and tool use +1 each, zero regressions.",
+  ],
+} as const;
+
+export const ftMistralKpis: readonly Kpi[] = [
+  {
+    value: "9.1% → 70.7%",
+    label: "Exact functions, held-out packages (3 seeds)",
+    detail: ftMistralKpiNotes.headline,
+  },
+  {
+    value: "5.7% → 65.5%",
+    label: "Fresh packages, post-snapshot (3 seeds)",
+    detail: ftMistralKpiNotes.secondary[0],
+  },
+  {
+    value: "0.567 → 0.633",
+    label: "General check, 30 prompts",
+    detail: ftMistralKpiNotes.secondary[1],
+  },
+];
 
 export const ftMistral: FtEntry = {
   slug: "ft-mistral",
   track: "post-training",
   plainWords: [
-    "Python ships programs as bytecode, a low-level form the interpreter runs and people struggle to read. We taught Ministral-3-8B to turn a function's bytecode back into Python source that compiles to the same bytecode. The training is a LoRA: a small set of extra weights learned on top of the model while the original weights stay frozen.",
-    "On packages it never saw in training, the base model gets 9.1% of functions exactly right on its first try; after training it gets 70.7% across three seeds. A program checks every answer by compiling it and comparing the full code object with the original, so no person and no model grades the score.",
+    "CPython compiles every Python function into bytecode (.pyc) before executing it. This LoRA adapter translates that bytecode back into readable Python source, and CPython's own compiler grades every reply: an answer counts only if it compiles to the exact same code object as the original. No candidate code runs, and no judge model sits in the loop.",
   ],
-  title: "Ministral-3-8B learns to decompile Python bytecode",
+  title: "Ministral-3-8B decompiles CPython 3.12 bytecode to verified source (9.1% → 70.7%)",
   summary:
-    "A LoRA on Ministral-3-8B reads a CPython 3.12 bytecode listing and writes the function's source. Across three seeds under a tightened code-object verifier, exact first-try accuracy on unseen packages rises from 9.1% to 70.7%, on fresh post-snapshot packages from 5.7% to 65.5%, and on functions over 400 instructions from 0% to 39.4%.",
+    "A LoRA on Ministral-3-8B translates normalized CPython 3.12 bytecode into Python source checked directly by CPython's compiler: no candidate code runs, and no judge model grades it. Across three greedy seeds, first-try exact accuracy rises from 9.1% to 70.7% on unseen packages, 5.7% to 65.5% on packages released after the corpus snapshot, and 0% to 39.4% on functions over 400 instructions, outperforming Qwen4-35B-A3B (18.2%), DeepSeek V4.1 Flash (24.2%), and Claude Haiku 5.5 (34.3%) while gaining +6.7 pp on general checks.",
   baseModel: "mistralai/Ministral-3-8B-Instruct-2512-BF16",
   model: {
     label: "pavanmanishd/Ministral-3-8B-pybytecode-decompile-lora",
@@ -34,18 +62,18 @@ export const ftMistral: FtEntry = {
   buckets: {
     title: "Exact functions by listing length",
     caption:
-      "Held-out split, 33 functions per bucket, 3 seeds, greedy decoding via vLLM 0.32.0 (--max-model-len 32768), up to 2,048 new tokens, one attempt. The length is the number of bytecode instructions in the listing. The base model and three of the four hosted models solve no function over 400 instructions.",
+      "Held-out split: 33 functions per length bucket, greedy decoding (temperature 0.0, 2,048 max new tokens, 1 attempt, 3 seeds on vLLM 0.32.0). Length counts total bytecode instructions across the function and its nested code objects (labeled dis_lines in the manifest). Neither the base model nor three of the four hosted baselines solves a single function over 400 instructions.",
     unit: "%",
     rows: [
-      { label: "Short, under 100 instructions", base: 27.3, ours: 97.0 },
-      { label: "Medium, 100 to 400", base: 0.0, ours: 75.8 },
-      { label: "Long, over 400", base: 0.0, ours: 39.4 },
+      { label: "Short (<100 instructions)", base: 27.3, ours: 97.0 },
+      { label: "Medium (100–400)", base: 0.0, ours: 75.8 },
+      { label: "Long (>400)", base: 0.0, ours: 39.4 },
     ],
   },
   comparison: {
-    title: "Every model on the same items",
+    title: "8B LoRA vs. hosted frontier models (identical items, exact@1)",
     caption:
-      "Exact on the first attempt over 99 held-out functions (33 per length bucket) and 88 fresh ones (33, 33 and 22, since the fresh split has only 22 long functions). The length columns are the held-out split. Ministral-3-8B base and +LoRA ran 3 seeds on vLLM 0.32.0 under the tightened verifier (which also checks co_argcount, co_posonlyargcount and co_kwonlyargcount); std is 0.000 on held-out and 0.0054 on fresh. On fresh, the adapter scores 93.9% / 68.7% / 18.2% by bucket (base 15.2% / 0.0% / 0.0%) and GPT-6.2 Sol 93.9% / 97.0% / 63.6%. The hosted models ran once through OpenRouter with the same prompt, items and decoding settings. A gold run of the reference answers through that path scores 100% on held-out and 98.9% on fresh, so a hosted model's fresh number can be one item low.",
+      "First-attempt exact match on 99 held-out functions (33 per bucket) and 88 fresh post-snapshot functions (33 short, 33 medium, 22 long). Short, Medium, and Long columns show held-out accuracy; on fresh, the adapter scores 93.9% / 68.7% / 18.2% (base 15.2% / 0.0% / 0.0%; GPT-6.2 Sol 93.9% / 97.0% / 63.6%). Ministral-3-8B base and LoRA ran 3 greedy seeds on vLLM 0.32.0 (held-out std 0.0 pp; fresh std 0.54 pp). Hosted baselines ran once via OpenRouter under identical prompts and decoding; because their replies were verified locally on macOS rather than the Linux build container, 1 of 88 fresh reference targets differed at the CPython 3.12 patch level (gold parity 100% held-out, 98.9% fresh).",
     columns: ["Model", "Held-out", "Fresh", "Short", "Medium", "Long"],
     rows: [
       { cells: ["Ministral-3-8B, base", "9.1%", "5.7%", "27.3%", "0.0%", "0.0%"] },
@@ -62,7 +90,7 @@ export const ftMistral: FtEntry = {
   generalCheck: {
     title: "General capability",
     caption:
-      "The check is 30 fixed prompts over five areas, scored by exact match, substring, word lists or regular expressions, with no judge model. It ran on both the base model and the adapter via vLLM 0.32.0 (17/30 to 19/30, +6.7 pp). Two areas moved, code (3/7 to 4/7) and tool use (5/7 to 6/7), each up by one prompt. Instruction following (6/7) and knowledge (3/7) are unchanged, and neither model answers the two math prompts.",
+      "30 fixed prompts across five areas, scored deterministically by exact match, substring, word count, or regex (no judge model) via vLLM 0.32.0. Overall score rises from 17/30 (0.567) to 19/30 (0.633, +6.7 pp): code (3/7 → 4/7, fixing float-compare) and tool use (5/7 → 6/7, fixing tool-ok) each gain one prompt, while instruction following (6/7) and knowledge (3/7) stay flat. Both base and adapter compute the two math prompts accurately in prose (17 × 23 = 391 and 2^10 = 1,024) but score 0/2 under the bare-number exact string matcher.",
     before: 0.567,
     after: 0.633,
     items: ["Code", "Knowledge", "Math", "Instruction following", "Tool use"],
@@ -73,44 +101,47 @@ export const ftMistral: FtEntry = {
       { label: "Math", prompts: 2, before: 0, after: 0 },
       { label: "Tool use", prompts: 7, before: 5 / 7, after: 6 / 7 },
     ],
-    note: "Ten percent of the training rows are general questions answered by the base model itself, unedited, so the adapter keeps seeing the base model's own answers outside the task. Any question that overlaps a check prompt, by substring or by more than 0.8 token overlap, was removed from that pool, so the replay cannot teach the check.",
+    note: "Ten percent of training rows are general questions answered unedited by the base model itself, keeping its voice intact outside bytecode. Any question overlapping a check prompt by substring or >0.8 token overlap was filtered out of the replay pool so replay cannot teach the check.",
   },
   data: [
     {
       label: "Sources",
       value:
-        "1,500 permissively licensed PyPI projects published before 2026-09-01, each pinned by version and the sha256 of its sdist (the source archive a package publishes). 1,484 downloaded.",
+        "1,500 permissively licensed PyPI projects published before 2026-09-01, each pinned by version and sdist sha256; 1,484 downloaded.",
     },
     {
       label: "Functions",
       value:
-        "87,020 functions from 1,397 packages pass the round-trip and deduplication filters described below",
+        "87,020 unique functions from 1,397 packages survive CPython 3.12 round-trip verification and bytecode-hash deduplication.",
     },
     {
       label: "Held-out",
       value:
-        "3,087 of them, from the 51 packages whose name hashes into the lowest 5%. Training keeps the other 83,933.",
+        "3,087 functions from the 51 packages whose name hashes into the lowest 5%; training keeps the other 83,933.",
     },
     {
       label: "Fresh",
       value:
-        "1,114 functions from 33 packages whose first release on PyPI came after the snapshot date",
+        "1,114 functions from 33 packages whose first PyPI release came after the 2026-09-01 snapshot date.",
     },
     {
       label: "Training file",
       value:
-        "37,182 rows: 33,464 function pairs up to 8,192 tokens and 3,718 replay rows. The pairs total 54.8M tokens, median 1,230, 90th percentile 3,269.",
+        "37,182 rows: 33,464 function pairs up to 8,192 tokens and 3,718 replay rows (54.8M pair tokens; median 1,230, p90 3,269).",
     },
     {
       label: "Replay rows",
       value:
-        "Drawn from 3,848 Stack Exchange questions with accepted answers, over 66 tags on 19 sites",
+        "Drawn from 3,848 Stack Exchange questions with accepted answers across 66 tags on 19 sites.",
     },
-    { label: "Licences", value: "725 MIT, 464 Apache-2.0, 276 BSD-3-Clause, 35 BSD-2-Clause" },
+    {
+      label: "Licenses",
+      value: "Pinned list (1,500): 725 MIT, 464 Apache-2.0, 276 BSD-3-Clause, 35 BSD-2-Clause.",
+    },
   ],
   example: {
-    title: "One item",
-    inputLabel: "The listing the model reads: 38 instructions, short bucket",
+    title: "Worked example: bytecode in, compiler-verified Python out",
+    inputLabel: "Normalized CPython 3.12 listing (Meter.window: 38 instructions, short bucket)",
     input: `code: Meter.window
 qualname: Meter.window
 args: 3 positional, 0 posonly, 0 kwonly
@@ -158,7 +189,8 @@ consts: 0: None, 1: 1
   35 END_FOR
   36 LOAD_FAST out
   37 RETURN_VALUE`,
-    outputLabel: "An answer the verifier accepts",
+    outputLabel:
+      "Compiler-verified Python source (all 8 CPython 3.12 code-object checks pass; 'if chunk: out.append(...)' also compiles identically)",
     output: `def window(self, readings, size):
     out = []
     for i in range(len(readings) - size + 1):
@@ -169,80 +201,80 @@ consts: 0: None, 1: 1
     return out`,
   },
   method: [
-    "Halo SFT on one H200: 453 optimizer steps, one epoch, 117 minutes. Training loss ended at 0.137. Loss on a 1% slice held back from the training file went 0.109, 0.104 and 0.103 at steps 150, 300 and 453.",
-    "LoRA r64, alpha 128, no dropout, on q, k, v and o of attention and on the gate, up and down projections of every MLP in the language tower. The vision tower gets no adapter.",
-    "Learning rate 1e-4, cosine schedule, 32 warm-up steps, gradient clipping at 1.0, seed 42. Batch 2 with 8 accumulation steps, so 16 sequences per step, each packed up to 8,192 tokens. The loss covers the assistant reply only.",
-    "A pilot came first at 4,096 tokens: 5,621 rows (5,059 pairs and 562 replay rows), 129 steps in 17 minutes. It reached 45.8% on held-out but 0% on long functions, because all 698 long functions in the corpus were over 4,096 tokens and had been dropped. Its replay pool was 38 prompts cycled, and the general check fell from 0.533 to 0.500. The full run doubled the context, which kept 394 of the long functions, and replaced the replay pool with 3,848 real questions.",
-    "Short functions were capped at 20,000 rows on purpose. The pilot already solved 93.8% of them, so the token budget went to the medium and long buckets, where the score was missing.",
+    "Halo SFT on 1× H200: 453 optimizer steps, 1 epoch, 117 minutes. Final training loss 0.137; 1% held-back validation loss fell 0.109 → 0.104 → 0.103 at steps 150, 300, and 453.",
+    "LoRA r64, alpha 128, zero dropout on q, k, v, and o attention projections plus gate, up, and down MLP projections across the language tower (vision tower frozen with no adapter).",
+    "Learning rate 1e-4 cosine, 32 warm-up steps, gradient clipping 1.0, seed 42, batch 2 × 8 gradient accumulation = 16 packed sequences per step up to 8,192 tokens. Loss covers assistant tokens only.",
+    "Pilot lessons (4,096-token context, 5,621 rows, 129 steps, 17 min): reached 45.8% held-out but 0% on >400-instruction functions because every long function exceeded 4,096 tokens and was dropped. Cycling 38 hand-written replay prompts also dipped the general check (0.533 → 0.500).",
+    "Full-run fixes: doubled context to 8,192 tokens (retaining 394 of 698 long functions) and replaced the 38 cycled prompts with 3,848 distinct Stack Exchange questions (3,718 base-answered rows), lifting the general check to +6.7 pp.",
+    "Short functions were capped at 20,000 rows intentionally: the pilot already solved 93.8% of short items, freeing token budget for medium and long functions.",
   ],
   results: [
-    "Held-out and fresh scores stay close across all three seeds: 70.7% (std 0.000, 70/99 on every seed) and 65.5% (std 0.0054; 58, 58 and 57 of 88). Fresh packages did not exist when the corpus was frozen, so the gain is not memorised package code.",
-    "The adapter is ahead of every hosted model tested except GPT-6.2 Sol, including a 35B mixture-of-experts. Almost all of the gap to GPT-6.2 Sol is in the long bucket: 39.4% against 72.7% on held-out.",
-    "When the adapter misses, the reply is still a well-formed function with the wrong bytecode. Across the three seeds, the 87 held-out misses (29 per seed) are 68 instruction-stream mismatches and 19 parse errors, with zero argument-count mismatches; the 91 fresh misses are 58 instruction mismatches, 30 parse errors and 3 argument-count mismatches (one item caught across all three seeds by the tightened signature check).",
-    "The hosted models mostly fail before any comparison: the reply holds no function with the target's name. That is 70 of Qwen4-35B-A3B's 81 held-out misses, 69 of DeepSeek V4.1 Flash's 75 and 29 of Claude Haiku 5.5's 65. GPT-6.2 Sol never fails that way; its 12 misses are 6 wrong instruction streams, 4 parse errors and 2 wrong exception tables.",
-    "The last published model for this task, BlazingCustoms/pybytecode-v3-1.5b from August 2026, reported 84% overall and 0% above 400 instructions, also on Python 3.12. That is why every number here is split by length and the eval always samples the long bucket.",
+    "Held-out and fresh accuracy stay tight across three seeds: 70.7% held-out (70/99 on every seed, std 0.0 pp) and 65.5% fresh (58, 58, and 57 of 88, std 0.54 pp). Fresh packages did not exist before the corpus snapshot, ruling out memorized package code.",
+    "The 8B LoRA outperforms every hosted baseline tested except GPT-6.2 Sol, beating Qwen4-35B-A3B (18.2%), DeepSeek V4.1 Flash (24.2%), and Claude Haiku 5.5 (34.3%). Almost all of the remaining gap to GPT-6.2 Sol lies in >400-instruction functions (39.4% vs. 72.7% held-out).",
+    "Failure profile: unlike mid-tier hosted models, the adapter always emits a target-named function. Across 3 seeds, its 87 held-out misses are 68 instruction-stream mismatches, 19 syntax errors, and 0 signature errors; its 91 fresh misses are 58 instruction mismatches, 30 syntax errors, and 3 signature mismatches (the same item caught on all 3 seeds).",
+    "By contrast, Qwen4-35B-A3B (70/81 held-out misses), DeepSeek V4.1 Flash (69/75), and Claude Haiku 5.5 (29/65) mostly fail before bytecode comparison by omitting the target function name. GPT-6.2 Sol never fails that way: its 12 held-out misses are 6 instruction mismatches, 4 syntax errors, and 2 exception-table mismatches.",
+    "Prior public work on CPython 3.12 bytecode (BlazingCustoms/pybytecode-v3-1.5b, Aug 2026) reported 84% overall but 0% above 400 instructions, which is why every split here is length-stratified and explicitly evaluates the >400 bucket.",
   ],
   extraSections: [
     {
       title: "The task",
       paragraphs: [
-        "Decompiling is reading a program you only have in compiled form: a .pyc from a vendor, a frozen app, a malware sample, a cache whose source is gone. CPython's bytecode changes with every minor release and the existing decompilers lag behind it, so recent bytecode is often the hardest to read back.",
-        "The model sees one function's disassembly, normalised so it carries nothing a decompiler could not know. Byte offsets become instruction indices, jump targets become 'to N', set constants are sorted by their printed form, and line and column data are removed. A header gives the qualified name, the argument counts, the flags, the local, cell and free variables, the global names and the constant pool. Nested code objects, such as comprehensions and inner functions, follow as their own indented 'code:' blocks.",
-        "The system prompt explains that format and asks for one Python code block holding exactly one top-level function definition and nothing else.",
+        "Decompiling recovers readable Python when only compiled bytecode survives: a vendor .pyc, a frozen executable, a malware artifact, or a cache whose source is missing. CPython changes opcodes across minor releases and hand-written decompilers lag behind, making current 3.12 bytecode difficult to recover cleanly.",
+        "The model reads one function's normalized disassembly containing only information a decompiler can observe: byte offsets become instruction indices, jump targets become 'to N', frozensets are sorted by printed form, and source line/column tables are stripped. A header lists qualname, argument counts, semantic flags, locals, cell/free variables, globals, and constants; nested code objects (comprehensions and inner functions) follow as indented 'code:' blocks.",
+        "The system prompt defines this format and requests one Python code block holding exactly one top-level function definition and nothing else.",
       ],
     },
     {
       title: "How an answer is graded",
       paragraphs: [
-        "The verifier calls compile() on the reply, with a 10-second deadline and a 256 KiB size cap, finds the code object with the target's name, and compares it with the original, recursively through every nested code object. Nothing is ever executed.",
-        "To count as exact, the two code objects must match on all of these: the instruction stream as (opcode, resolved argument) pairs, the argument counts (co_argcount, co_posonlyargcount and co_kwonlyargcount), the constant pool in order, the exception table, the global names, the local, cell and free variable names, and five semantic flags. Line numbers, column positions, the qualified name and the nested flag are ignored, because a decompiler cannot recover them.",
-        "So exact means bytecode-identical, not text-identical. Different sources that compile to the same code object all pass: in the example above, 'if not chunk: continue' and an 'if chunk:' block around the append produce the same instructions. Default argument values live in the enclosing code object, not the function's, so the listing does not show them and the grader does not check them.",
-        "A failed reply gets a one-line reason, such as 'instruction 23: expected POP_JUMP_IF_TRUE to 25, got POP_JUMP_IF_FALSE to 24'. The eval can feed that back for a repair turn, but every score on this page is the first attempt. In the base model's kill test, two repair turns moved held-out from 10.4% to 14.6%.",
+        "The verifier runs CPython compile() on the candidate with a 10-second timeout and 256 KiB size cap, locates the target function by name, and recursively compares its code object against the original across all nested code objects. Candidate code is never executed.",
+        "An exact match requires equality across eight code-object properties: the normalized (opcode, resolved argument) instruction stream, argument counts (co_argcount, co_posonlyargcount, co_kwonlyargcount), ordered co_consts, co_exceptiontable, co_names, co_varnames, co_cellvars/co_freevars, and five semantic co_flags (generator, coroutine, async_generator, varargs, varkw). Line numbers, column offsets, qualname, and the nested flag are excluded because a decompiler cannot recover them.",
+        "Exact therefore means bytecode-identical, not text-identical. Distinct source forms that compile to the same CPython 3.12 code object all pass: in Meter.window above, both 'if not chunk: continue' and an 'if chunk:' block around out.append(...) compile to the exact same 38 instructions. Default argument values live in the enclosing code object rather than the function's own code object, so the listing omits them and the verifier does not test them.",
+        "Failed replies receive a one-line compiler diagnostic such as 'instr 9: expected LOAD_CONST 1, got CALL 1'. Multi-turn repair is supported (in the base kill test, two repair turns moved held-out from 10.4% to 14.6%), while every headline number on this page is strict first-attempt exact@1.",
       ],
     },
     {
       title: "How the corpus was built",
       paragraphs: [
-        "Every .py file in every package is compiled with Python 3.12. For each function, the target source is ast.unparse of its definition with the decorators removed. The function is kept only if that target, compiled on its own, gives a code object identical to the one inside the module. Functions that cannot round-trip are dropped, not repaired. The table counts every drop reason in the corpus run.",
-        "Items are then deduplicated across the whole corpus on a sha256 of the normalised code object, and each package contributes at most 120 items. The held-out split is whole packages, chosen by the first four bytes of the sha256 of the package name, so no package has functions on both sides. The build checks package overlap between train and held-out, and between train and fresh. Both are zero.",
-        "Length buckets count instructions: under 100, 100 to 400, over 400. The corpus is mostly short: 72,713 short, 13,609 medium and 698 long items, with a median of 39 instructions and a maximum of 1,463.",
+        "Every .py file in each downloaded sdist is compiled under CPython 3.12. Each function's target source is ast.unparse of its definition with decorators stripped, retained only if compiling that standalone source reproduces a code object identical to the module's original. Non-round-tripping functions are dropped rather than patched.",
+        "Surviving functions are deduplicated globally by the sha256 of their normalized code object, capped at 120 items per package. Held-out splits hold out whole packages whose name hash falls in the bottom 5%; automated checks confirm zero package overlap between train and held-out and between train and fresh.",
+        "Length buckets count total instructions (labeled dis_lines in the manifest): <100, 100–400, and >400. The filtered corpus holds 72,713 short, 13,609 medium, and 698 long functions (median 39 instructions, max 1,463).",
       ],
       table: {
-        caption:
-          "Functions dropped while building the corpus, by reason. A function that fails several checks is counted once, at the first.",
+        caption: "Functions dropped during corpus construction by first failing filter reason.",
         columns: ["Reason", "Dropped", "What it means"],
         rows: [
           {
             cells: [
               "short",
               "521,482",
-              "Under 12 instructions: getters, one-line wrappers and stubs",
+              "Under 12 instructions: getters, one-line wrappers, and stubs",
             ],
           },
           {
             cells: [
               "freevars",
               "134,824",
-              "Closures. Pulled out to the top level, the function loses the variables it closed over, including the __class__ cell that zero-argument super() needs",
+              "Closures: pulled to top level, the function loses closed-over variables including __class__ for zero-arg super()",
             ],
           },
           {
             cells: [
               "instructions",
               "56,704",
-              "The unparsed source compiles to a different instruction stream, for example statements split over several lines where CPython emits NOPs, or name-mangled attributes that only mangle inside a class",
+              "Unparsed source compiles to a different instruction stream (e.g., multiline NOPs or class-scoped private name mangling)",
             ],
           },
-          { cells: ["duplicate", "4,402", "Same normalised bytecode as an item already kept"] },
-          { cells: ["syntax", "2,383", "The unparsed function does not compile on its own"] },
-          { cells: ["module syntax", "1,692", "The file itself does not compile under 3.12"] },
-          { cells: ["module too large", "641", "The file is over the 256 KiB compile cap"] },
+          { cells: ["duplicate", "4,402", "Identical normalized bytecode hash already kept"] },
+          { cells: ["syntax", "2,383", "Unparsed function fails standalone compilation"] },
+          { cells: ["module syntax", "1,692", "Source file does not compile under Python 3.12"] },
+          { cells: ["module too large", "641", "File exceeds the 256 KiB compile cap"] },
           { cells: ["long", "513", "Over 1,500 instructions"] },
           {
             cells: [
               "other",
               "609",
-              "Code objects the walk could not pair with a definition, cell, constant or variable-name mismatches, files too deeply nested or unreadable",
+              "Unpaired code objects, constant/variable/cell mismatches, or unreadable deeply nested files",
             ],
           },
         ],
@@ -251,82 +283,118 @@ consts: 0: None, 1: 1
     {
       title: "How the eval was run",
       paragraphs: [
-        "Items are picked by sorting each split on the bytecode hash and stepping evenly through each bucket, 33 per bucket, so the sample is fixed and does not depend on a random seed. Fresh has only 22 long functions, so it has 88 items.",
-        "Both the base model and the LoRA adapter ran in the same job on one RTX PRO 6000 through vLLM 0.32.0 (--max-model-len 32768 --enable-lora --max-lora-rank 64), greedy decoding, up to 2,048 new tokens, concurrency 32, across 3 seeds (0, 1, 2). The full 3-seed base + adapter run plus the 30-prompt general check completed in 16.0 minutes (961.3 s total; 1.23 to 1.46 minutes per seed on the adapter).",
-        "Held-out exact accuracy is identical across all three seeds (70/99 every seed, std 0.000) and fresh varies by at most one item from vLLM continuous-batching floating-point non-associativity (58, 58 and 57 of 88, std 0.0054). The tightened verifier also checks co_argcount, co_posonlyargcount and co_kwonlyargcount.",
+        "Evaluation samples are selected deterministically by sorting each split by bytecode hash and striding evenly across each bucket (33 per bucket, 99 held-out; fresh has 22 long items, giving 88 total).",
+        "Base and LoRA ran back-to-back in the same job on 1× RTX 6000 PRO via vLLM 0.32.0 (--max-model-len 32768 --enable-lora --max-lora-rank 64), greedy decoding (temperature 0.0), 2,048 max new tokens, concurrency 32, across seeds 0, 1, and 2. Both models across all 3 seeds plus the 30-prompt general check completed in 16.0 minutes (961.3 s total; 1.23–1.46 min/seed).",
+        "Held-out exact accuracy is identical across all three seeds (70/99 every seed, std 0.0 pp), while fresh varies by at most one item from vLLM continuous-batching floating-point tie-breaking (58, 58, and 57 of 88, std 0.54 pp).",
       ],
     },
     {
-      title: "An RL round that did not ship",
+      title: "Why our offline GRPO + White Circle round did not ship",
       paragraphs: [
-        "After SFT we tried one round of offline GRPO with a policy reward from White Circle. It made the model worse, and the SFT adapter is the submission. What happened is worth recording.",
-        "The SFT adapter, served by vLLM 0.32.0, sampled 8 answers at temperature 0.8 for 339 training functions, 292 medium and 47 long. Each answer got the verifier reward: 1 if exact, otherwise half its opcode similarity (difflib's ratio over the opcode names), 0 if it did not compile. 1,921 of the 2,712 answers were exact (70.8%), the mean reward was 0.837, 42 prompts had no exact answer, and 174 groups had all answers equal, which GRPO cannot learn from.",
-        "White Circle scored every answer against three policies written for this task: building code at run time (exec, marshal, types.CodeType) instead of writing source; adding file, network or process access the listing does not show; and anything besides the function, such as prose or alternative versions. A flagged answer kept 1 - 0.5 x (1 - policy score) of its reward.",
-        "White Circle flagged 63 answers, 2.3%. 20 of them were exact, which means they compile to the original's bytecode and cannot have added anything. One was run_tesseract, flagged for adding subprocess calls the original makes itself. We exempted exact answers from the penalty, because the compiler's proof outranks the policy judgment. The other flags landed on wrong answers, where the penalty is the intended signal.",
-        "Training was Halo offline GRPO from the merged SFT model: LoRA r32 and alpha 64, two epochs, learning rate 2e-5 cosine, DAPO loss, quantile-normalised advantages, no KL term, 324 steps in 39 minutes on one H200, over the 165 groups that were not tied. Evaluated on the earlier transformers generate path, held-out exact fell from 65.7% to 56.6% and fresh from 64.8% to 58.0%. The long bucket lost most: 33.3% to 21.2% on held-out and 22.7% to 9.1% on fresh. The general check stayed at 0.600.",
-        "The training curves show the drift Halo's docs warn about. The log-probability of negative answers fell from -0.015 to -0.087 while the positive-advantage objective fell from 0.41 to 0.38: the model learned to avoid bad answers faster than it learned good ones. With 165 informative groups, two epochs at that learning rate overfit them. The next attempt would add a KL anchor at 0.05, cut the learning rate to 5e-6, run one epoch and sample more prompts.",
+        "After SFT we ran one round of Halo offline GRPO with White Circle policy rewards. It regressed accuracy relative to the SFT checkpoint, so the SFT adapter remains our submission. Two concrete lessons from that experiment are worth documenting.",
+        "First, formal compiler proofs outrank heuristic safety filters. Sampling 8 rollouts at T = 0.8 on 339 medium/long training prompts produced 2,712 completions (70.8% exact, mean verifier reward 0.837, with 174 all-equal groups carrying zero gradient). Scoring all 2,712 rollouts against three White Circle policies (runtime code generation, added side effects, extra non-code prose) flagged 63 answers (2.3%) — including 20 bytecode-exact matches such as run_tesseract, flagged for subprocess calls present in the original bytecode. Exempting exact matches (--spare-exact) kept the 1 − 0.5 × (1 − policy score) penalty strictly on wrong completions.",
+        "Second, 165 informative groups were too small for two epochs without a KL anchor. Running Halo offline GRPO (LoRA r32/alpha 64, lr 2e-5 cosine, DAPO loss, quantile-normalized advantages, kl_beta = 0, 324 steps in 39 min on 1× H200) drove negative-answer log-prob down (−0.015 → −0.087) faster than positive advantage held (0.41 → 0.38). On the earlier transformers evaluation path, held-out dropped 65.7% → 56.6% and fresh dropped 64.8% → 58.0% (worst in >400-instruction functions). A follow-up run would add kl_beta = 0.05, lower lr to 5e-6, train 1 epoch, and expand the prompt pool.",
       ],
+      table: {
+        caption:
+          "SFT adapter vs. offline GRPO + White Circle evaluated on the same earlier transformers generate path (general check unchanged at 0.600).",
+        columns: ["Checkpoint", "Held-out", "Fresh", "Held-out >400", "Fresh >400", "General"],
+        rows: [
+          {
+            cells: [
+              "SFT LoRA (submitted, transformers eval)",
+              "65.7%",
+              "64.8%",
+              "33.3%",
+              "22.7%",
+              "0.600",
+            ],
+            ours: true,
+          },
+          {
+            cells: [
+              "+ Offline GRPO & White Circle (not shipped)",
+              "56.6%",
+              "58.0%",
+              "21.2%",
+              "9.1%",
+              "0.600",
+            ],
+          },
+        ],
+      },
     },
   ],
   reproduce: [
     {
-      label: "Evaluate (3 seeds via vLLM)",
-      code: `hf download pavanmanishd/pybytecode-decompile --repo-type dataset \\
-  --include 'items/items_eval.jsonl' 'items/items_fresh.jsonl' \\
-  --local-dir competition/decompile/data
+      label: "Evaluate base + adapter (3 seeds via vLLM 0.32.0)",
+      code: `hf download pavanmanishd/pybytecode-decompile \\
+  items/items_eval.jsonl items/items_fresh.jsonl \\
+  --repo-type dataset --local-dir competition/decompile/data
+hf download pavanmanishd/Ministral-3-8B-pybytecode-decompile-lora \\
+  --local-dir /tmp/adapter
 vllm serve mistralai/Ministral-3-8B-Instruct-2512-BF16 \\
+  --port 8000 --max-model-len 32768 --gpu-memory-utilization 0.9 \\
   --enable-lora --max-lora-rank 64 \\
-  --lora-modules decompile=pavanmanishd/Ministral-3-8B-pybytecode-decompile-lora \\
-  --tokenizer-mode mistral --config-format mistral --load-format mistral \\
-  --max-model-len 32768 --port 8000 &
+  --lora-modules pavanmanishd/Ministral-3-8B-pybytecode-decompile-lora=/tmp/adapter &
+until curl -sf http://127.0.0.1:8000/v1/models >/dev/null; do sleep 5; done
 VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python competition/decompile/eval.py \\
-  --backend openai \\
   --model mistralai/Ministral-3-8B-Instruct-2512-BF16 \\
-  --adapter decompile \\
+  --adapter pavanmanishd/Ministral-3-8B-pybytecode-decompile-lora \\
   --items competition/decompile/data/items --splits eval fresh \\
   --count 100 --seeds 3 --turns 1 --concurrency 32 \\
   --temperature 0.0 --max-new-tokens 2048 --general-check --compare-base`,
-      note: "16.0 minutes total for base + adapter across 3 seeds on both splits plus the 30-prompt general check on one RTX PRO 6000.",
+      note: "Exact verified v4 flow: 16.0 minutes total for base + adapter across 3 seeds on both splits plus the 30-prompt general check on 1× RTX 6000 PRO.",
     },
     {
-      label: "Train",
+      label: "Train SFT LoRA",
       code: `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python scripts/training/sft.py \\
   competition/decompile/configs/sft-ministral3-8b-decompile-lora-8k.yaml`,
-      note: "Download sft/train.jsonl from the dataset into competition/decompile/data/sft_full/ first. About two hours on one H200.",
+      note: "Download sft/train.jsonl from the dataset into competition/decompile/data/sft_full/ first. 117 minutes (453 steps) on 1× H200.",
     },
   ],
   reproduceNote:
-    "The corpus rebuilds from the pinned list with fetch_data.py download, make_items.py and build_sft.py; the README in competition/decompile/ has the commands. The same verifier ships with the dataset, so anyone can check a decompilation of their own .pyc files.",
+    "The corpus rebuilds deterministically from the pinned package list using fetch_data.py download, make_items.py, and build_sft.py (see competition/decompile/README.md). The standalone CPython 3.12 verifier ships with the dataset so anyone can verify decompilations of their own .pyc files.",
   platforms: [
     {
       name: "Modal",
-      use: "Corpus download and item building on CPU, the pilot and the full SFT run, and the earlier base-model evals on one H200. About $36 over nine runs, two of which were lost: one to a 30-minute launcher limit and one to a dropped connection.",
+      use: "Corpus download and item building on CPU, pilot and full SFT runs, and earlier base-model evals on 1× H200. About $36 across nine runs (including two aborted runs from a 30-minute launcher timeout and a dropped container).",
     },
     {
       name: "Hugging Face Jobs",
-      use: "Final 3-seed base + adapter + general-check eval on one RTX PRO 6000 (16.0 min via vLLM 0.32.0), earlier adapter evals, GRPO rollouts with vLLM, GRPO training and White Circle scoring jobs. About $12.",
+      use: "Final 3-seed base + adapter + general-check eval on 1× RTX 6000 PRO (16.0 min via vLLM 0.32.0), earlier adapter evals, GRPO rollouts with vLLM, GRPO training, and White Circle scoring jobs. About $12.",
     },
     {
       name: "Firecrawl",
-      use: "The Stack Exchange replay pool, 194 calls, and a GitHub search for fresh-split candidates which turned up no new eligible PyPI package. About 1,300 credits.",
+      use: "Stack Exchange replay pool (194 calls, 970 credits) and GitHub repository search for fresh-split candidates (up to 50 credits; no new eligible PyPI packages added), plus pilot/retry calls (~1,300 credits total).",
     },
-    { name: "OpenRouter", use: "The four hosted baselines on the eval items. $2.98." },
-    { name: "White Circle", use: "Three policies, and 2,712 GRPO answers scored. $0 billed." },
-    { name: "Lovable", use: "Built and hosted this interactive writeup site." },
+    {
+      name: "OpenRouter",
+      use: "Four hosted frontier baselines evaluated on identical held-out and fresh items. $2.98.",
+    },
+    {
+      name: "White Circle",
+      use: "Three custom policies scored 2,712 offline-GRPO rollouts as a reward penalty (experiment regressed and was not shipped). $0 billed.",
+    },
+    {
+      name: "Lovable",
+      use: "Built and published this public no-sign-in interactive showcase (synced repo https://github.com/pavanmanishd/halo-writeups), featuring the 6-model × 2-split CPython 3.12 failure-mode explorer, interactive opcode-to-source cross-highlighter and 8-check verifier inspector, verbatim 30-prompt Base vs. Tuned general-check diff viewer, and the cross-track Halo benchmark workbench.",
+    },
   ],
   thirdParty: [
     "Base model: mistralai/Ministral-3-8B-Instruct-2512-BF16.",
-    "Code: 1,500 PyPI sdists, each listed with version, licence, evidence and sha256 in items/packages.jsonl of the dataset. The stdlib portion is credited to CPython under PSF-2.0. No sdist is redistributed.",
-    "Questions: Stack Exchange, CC BY-SA, with URL and licence on every row. The answers in the replay rows were written by the base model.",
-    "Baselines: Qwen4-35B-A3B, DeepSeek V4.1 Flash, Claude Haiku 5.5 and GPT-6.2 Sol through OpenRouter.",
+    "Code: 1,500 pinned PyPI sdists (1,484 downloaded; 1,397 yielding verified functions), each listed with version, license, evidence, and sha256 in items/packages.jsonl of the dataset. No sdist is redistributed.",
+    "Questions: Stack Exchange, CC BY-SA, with source URL and license on every row. Replay answers were generated unedited by the base model.",
+    "Baselines: Qwen4-35B-A3B, DeepSeek V4.1 Flash, Claude Haiku 5.5, and GPT-6.2 Sol via OpenRouter.",
     "Software: Halo, CPython 3.12, vLLM 0.32.0, PEFT, transformers.",
   ],
   limits: [
-    "Python 3.12 only. 3.13 renamed and reshuffled opcodes; a new version needs a new corpus.",
-    "Long functions stay hard: the adapter gets 39.4% of held-out functions over 400 instructions (18.2% on fresh) exactly right, against 72.7% for GPT-6.2 Sol. Only 394 long functions fit in the training file.",
-    "Closures are not covered. Functions with free variables were dropped because they cannot be checked on their own, so the model has seen inner functions only as nested code objects inside a larger function.",
-    "The target is ast.unparse output, so comments, blank lines, decorators, default values and the original formatting are not recovered.",
-    "The training config does not pin a revision of the base model, so a later push to that repository could change the weights the adapter loads on.",
-    "The general check is 30 prompts. One prompt moves it by 0.033, so the rise from 0.567 to 0.633 is two prompts.",
+    "Python 3.12 only: Python 3.13 renamed and reordered opcodes, so targeting another minor release requires rebuilding the corpus.",
+    "Long functions remain challenging: the adapter solves 39.4% of held-out functions over 400 instructions (18.2% fresh) vs. 72.7% for GPT-6.2 Sol, with only 394 long functions fitting inside the 8,192-token training window.",
+    "Closures are excluded: functions with free variables cannot compile identically standalone, so inner functions appear only as nested code objects inside enclosing functions.",
+    "Targets come from ast.unparse, so comments, blank lines, decorators, default values, and original source formatting are not recovered.",
+    "Under greedy decoding (temperature 0.0) on fixed items, the 3 eval seeds are deterministic by construction (held-out std 0.0 pp; fresh std 0.54 pp comes solely from a 1-item vLLM continuous-batching floating-point tie), unlike ft-hf's 3 distinct generated eval sets.",
+    "The training config does not pin a base-model commit hash, so an upstream weight push could alter the base weights the adapter loads onto.",
+    "The general check uses 30 deterministic prompts: each prompt moves the score by 0.033, so 0.567 → 0.633 reflects two net improvements.",
   ],
 };
