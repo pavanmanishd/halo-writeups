@@ -227,12 +227,13 @@ describe("game-sim.ts exact parity with Python transition.py", () => {
     expect(diffs[0]?.id).toBe("tol-4");
   });
 
-  it("verifies ft-mistral-explorer 6-model matrix, 30-prompt diff, and 38-instruction CPython map", () => {
-    expect(ftMistralModels).toHaveLength(6);
+  it("verifies ft-mistral-explorer 9-model matrix, 30-prompt diff, and 38-instruction CPython map", () => {
+    expect(ftMistralModels).toHaveLength(9);
     expect(ftMistralFailureKinds).toHaveLength(8);
     expect(ftMistralVerifierChecks).toHaveLength(8);
     for (const model of ftMistralModels) {
       for (const split of [model.eval, model.fresh]) {
+        if (!split) continue;
         const fkSum = Object.values(split.failureKinds).reduce((a, b) => a + b, 0);
         expect(fkSum).toBe(split.totalFailed);
         expect(split.totalSolved + split.totalFailed).toBe(split.totalAttempts);

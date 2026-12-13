@@ -9,8 +9,10 @@
  * - `ops/runs/frontier/decompile-claude-haiku-5.5.json`
  * - `ops/runs/frontier/decompile-gpt-6.2-sol-eval.json`
  * - `ops/runs/frontier/decompile-gpt-6.2-sol-fresh.json`
+ * - `competition/decompile/artifacts/baseten_frontier_eval.json`
+ * - `competition/decompile/artifacts/baseten_sandbox_verification.json`
  * - `.swarm-halo-private/n6-ft-decompile/competition/decompile/data/general_check.jsonl`
- * - Verified under CPython 3.12.13 with `competition/decompile/verifier.py` and `listing.py`.
+ * - Verified under CPython 3.12.13 (host) and CPython 3.12.16 (live Baseten microVM Sandboxes, 660/660 parity).
  *
  * Zero fabricated model outputs. Verifier mechanics fault examples are explicitly labeled
  * as synthetic fault demonstrations rather than model completions.
@@ -65,7 +67,7 @@ export interface DecompileModelMatrixRow {
   readonly isOurs: boolean;
   readonly isBase: boolean;
   readonly eval: SplitStats;
-  readonly fresh: SplitStats;
+  readonly fresh: SplitStats | null;
 }
 
 export interface FailureKindMeta {
@@ -552,6 +554,156 @@ export const ftMistralModels: readonly DecompileModelMatrixRow[] = [
         exception_table: 1,
       },
     },
+  },
+  {
+    id: "nemotron-120b-baseten",
+    name: "Nemotron 3.5 Super VL 120B",
+    shortName: "Nemotron 120B",
+    provider: "Baseten Model API + Sandbox (1 run · 4096 tok)",
+    isOurs: false,
+    isBase: false,
+    eval: {
+      seeds: 1,
+      items: 99,
+      totalAttempts: 99,
+      totalSolved: 19,
+      totalFailed: 80,
+      exactPct: 19.2,
+      stdPp: 0.0,
+      perSeed: [{ seed: 0, solved: 19, items: 99, exactPct: 19.2, seconds: 37.0 }],
+      buckets: {
+        "<100": { items: 33, totalAttempts: 33, failed: 18, solved: 15, exactPct: 45.5 },
+        "100-400": { items: 33, totalAttempts: 33, failed: 29, solved: 4, exactPct: 12.1 },
+        ">400": { items: 33, totalAttempts: 33, failed: 33, solved: 0, exactPct: 0.0 },
+      },
+      failureKinds: {
+        instructions: 65,
+        syntax: 6,
+        missing_function: 1,
+        cellvars: 2,
+        consts: 4,
+        varnames: 2,
+        args: 0,
+        exception_table: 0,
+      },
+    },
+    fresh: {
+      seeds: 1,
+      items: 88,
+      totalAttempts: 88,
+      totalSolved: 9,
+      totalFailed: 79,
+      exactPct: 10.2,
+      stdPp: 0.0,
+      perSeed: [{ seed: 0, solved: 9, items: 88, exactPct: 10.2, seconds: 33.0 }],
+      buckets: {
+        "<100": { items: 33, totalAttempts: 33, failed: 25, solved: 8, exactPct: 24.2 },
+        "100-400": { items: 33, totalAttempts: 33, failed: 32, solved: 1, exactPct: 3.0 },
+        ">400": { items: 22, totalAttempts: 22, failed: 22, solved: 0, exactPct: 0.0 },
+      },
+      failureKinds: {
+        instructions: 69,
+        syntax: 1,
+        missing_function: 0,
+        cellvars: 2,
+        consts: 6,
+        varnames: 0,
+        args: 1,
+        exception_table: 0,
+      },
+    },
+  },
+  {
+    id: "nemotron-550b-baseten",
+    name: "Nemotron 3 Ultra 550B",
+    shortName: "Nemotron 550B",
+    provider: "Baseten Model API + Sandbox (1 run · 4096 tok)",
+    isOurs: false,
+    isBase: false,
+    eval: {
+      seeds: 1,
+      items: 99,
+      totalAttempts: 99,
+      totalSolved: 25,
+      totalFailed: 74,
+      exactPct: 25.3,
+      stdPp: 0.0,
+      perSeed: [{ seed: 0, solved: 25, items: 99, exactPct: 25.3, seconds: 37.3 }],
+      buckets: {
+        "<100": { items: 33, totalAttempts: 33, failed: 13, solved: 20, exactPct: 60.6 },
+        "100-400": { items: 33, totalAttempts: 33, failed: 29, solved: 4, exactPct: 12.1 },
+        ">400": { items: 33, totalAttempts: 33, failed: 32, solved: 1, exactPct: 3.0 },
+      },
+      failureKinds: {
+        instructions: 69,
+        syntax: 0,
+        missing_function: 1,
+        cellvars: 2,
+        consts: 2,
+        varnames: 0,
+        args: 0,
+        exception_table: 0,
+      },
+    },
+    fresh: {
+      seeds: 1,
+      items: 88,
+      totalAttempts: 88,
+      totalSolved: 12,
+      totalFailed: 76,
+      exactPct: 13.6,
+      stdPp: 0.0,
+      perSeed: [{ seed: 0, solved: 12, items: 88, exactPct: 13.6, seconds: 33.2 }],
+      buckets: {
+        "<100": { items: 33, totalAttempts: 33, failed: 23, solved: 10, exactPct: 30.3 },
+        "100-400": { items: 33, totalAttempts: 33, failed: 31, solved: 2, exactPct: 6.1 },
+        ">400": { items: 22, totalAttempts: 22, failed: 22, solved: 0, exactPct: 0.0 },
+      },
+      failureKinds: {
+        instructions: 63,
+        syntax: 3,
+        missing_function: 0,
+        cellvars: 4,
+        consts: 5,
+        varnames: 0,
+        args: 1,
+        exception_table: 0,
+      },
+    },
+  },
+  {
+    id: "glm-5.4-baseten",
+    name: "GLM-5.4",
+    shortName: "GLM-5.4",
+    provider: "Baseten Model API + Sandbox (eval · 4096 tok)",
+    isOurs: false,
+    isBase: false,
+    eval: {
+      seeds: 1,
+      items: 99,
+      totalAttempts: 99,
+      totalSolved: 50,
+      totalFailed: 49,
+      exactPct: 50.5,
+      stdPp: 0.0,
+      perSeed: [{ seed: 0, solved: 50, items: 99, exactPct: 50.5, seconds: 143.0 }],
+      buckets: {
+        "<100": { items: 33, totalAttempts: 33, failed: 5, solved: 28, exactPct: 84.8 },
+        "100-400": { items: 33, totalAttempts: 33, failed: 18, solved: 15, exactPct: 45.5 },
+        ">400": { items: 33, totalAttempts: 33, failed: 26, solved: 7, exactPct: 21.2 },
+      },
+      failureKinds: {
+        instructions: 26,
+        syntax: 6,
+        missing_function: 14,
+        cellvars: 0,
+        consts: 0,
+        varnames: 2,
+        args: 1,
+        exception_table: 0,
+      },
+    },
+    fresh: null,
   },
 ];
 

@@ -37,7 +37,7 @@ export const ftMistral: FtEntry = {
   ],
   title: "Ministral-3-8B decompiles CPython 3.12 bytecode to verified source (9.1% → 70.7%)",
   summary:
-    "CPython 3.12 bytecode breaks general LLMs once functions cross a few hundred instructions — three of four hosted baselines score 0% past 400 instructions. A single-epoch LoRA on Ministral-3-8B translates normalized disassembly back into Python source verified directly by CPython `compile()` across eight code-object invariants, with zero code execution and zero LLM judges. Across three greedy seeds, exact@1 jumps from 9.1% to 70.7% on unseen PyPI packages, 5.7% to 65.5% on post-snapshot releases, and 0% to 39.4% past 400 instructions — outscoring Qwen4-35B-A3B (18.2%), DeepSeek V4.1 Flash (24.2%), and Claude Haiku 5.5 (34.3%) while lifting general checks by +6.7 pp.",
+    "CPython 3.12 bytecode breaks general LLMs once functions cross a few hundred instructions — four of seven hosted baselines score 0% past 400 instructions. A single-epoch LoRA on Ministral-3-8B translates normalized disassembly back into Python source verified directly by CPython `compile()` across eight code-object invariants (locally or inside ephemeral Baseten microVM Sandboxes), with zero code execution and zero LLM judges. Across three greedy seeds, exact@1 jumps from 9.1% to 70.7% on unseen PyPI packages, 5.7% to 65.5% on post-snapshot releases, and 0% to 39.4% past 400 instructions — outscoring six hosted baselines including NVIDIA Nemotron 3 Ultra 550B (25.3%), Claude Haiku 5.5 (34.3%), and GLM-5.4 (50.5%) while lifting general checks by +6.7 pp.",
   baseModel: "mistralai/Ministral-3-8B-Instruct-2512-BF16",
   model: {
     label: "pavanmanishd/Ministral-3-8B-pybytecode-decompile-lora",
@@ -62,7 +62,7 @@ export const ftMistral: FtEntry = {
   buckets: {
     title: "Exact functions by listing length",
     caption:
-      "Held-out split: 33 functions per length bucket, greedy decoding (temperature 0.0, 2,048 max new tokens, 1 attempt, 3 seeds on vLLM 0.32.0). Length counts total bytecode instructions across the function and its nested code objects (`dis_lines` in the manifest). Neither base Ministral-3-8B nor three of the four hosted frontier models solves a single function over 400 instructions.",
+      "Held-out split: 33 functions per length bucket, greedy decoding (temperature 0.0, 2,048 max new tokens, 1 attempt, 3 seeds on vLLM 0.32.0). Length counts total bytecode instructions across the function and its nested code objects (`dis_lines` in the manifest). Neither base Ministral-3-8B nor four of the seven hosted frontier models solves a single function over 400 instructions.",
     unit: "%",
     rows: [
       { label: "Short (<100 instructions)", base: 27.3, ours: 97.0 },
@@ -71,9 +71,9 @@ export const ftMistral: FtEntry = {
     ],
   },
   comparison: {
-    title: "8B LoRA vs. hosted frontier models (identical items, exact@1)",
+    title: "8B LoRA vs. seven hosted frontier models (identical items, exact@1)",
     caption:
-      "First-attempt exact match across 99 held-out functions (33 per bucket) and 88 fresh post-snapshot functions (33 short, 33 medium, 22 long). Short, Medium, and Long columns report held-out accuracy; on fresh, our adapter hits 93.9% / 68.7% / 18.2% (base 15.2% / 0.0% / 0.0%; GPT-6.2 Sol 93.9% / 97.0% / 63.6%). Ministral-3-8B base and LoRA ran 3 greedy seeds on vLLM 0.32.0 (held-out std 0.0 pp; fresh std 0.54 pp). Hosted baselines ran once via OpenRouter under identical prompts and decoding; because their replies were verified locally on macOS rather than the Linux build container, 1 of 88 fresh reference targets differed at the CPython 3.12 patch level (gold parity 100% held-out, 98.9% fresh).",
+      "First-attempt exact match across 99 held-out functions (33 per bucket) and 88 fresh post-snapshot functions (33 short, 33 medium, 22 long). Short, Medium, and Long columns report held-out accuracy; on fresh, our adapter hits 93.9% / 68.7% / 18.2% (base 15.2% / 0.0% / 0.0%; Nemotron 3 Ultra 550B 30.3% / 6.1% / 0.0%; GPT-6.2 Sol 93.9% / 97.0% / 63.6%). Ministral-3-8B base and LoRA ran 3 greedy seeds on vLLM 0.32.0 (held-out std 0.0 pp; fresh std 0.54 pp). Four baselines ran via OpenRouter (2,048 max tokens, verified locally on macOS; 1 of 88 fresh targets differed at the CPython 3.12 patch level). Three giant open-weight baselines ran via Baseten Model APIs (4,096 max tokens) and were verified live inside isolated Baseten microVM Sandboxes (`baseten/py-app:latest`, CPython 3.12.16, 100.0% local-vs-microVM parity); GLM-5.4 finished all 99 held-out items before an org billing pause (`HTTP 402`) stopped its fresh split.",
     columns: ["Model", "Held-out", "Fresh", "Short", "Medium", "Long"],
     rows: [
       { cells: ["Ministral-3-8B, base", "9.1%", "5.7%", "27.3%", "0.0%", "0.0%"] },
@@ -81,10 +81,17 @@ export const ftMistral: FtEntry = {
         cells: ["Ministral-3-8B + this LoRA", "70.7%", "65.5%", "97.0%", "75.8%", "39.4%"],
         ours: true,
       },
-      { cells: ["Qwen4-35B-A3B", "18.2%", "25.0%", "48.5%", "6.1%", "0.0%"] },
-      { cells: ["DeepSeek V4.1 Flash", "24.2%", "26.1%", "69.7%", "3.0%", "0.0%"] },
-      { cells: ["Claude Haiku 5.5", "34.3%", "37.5%", "72.7%", "30.3%", "0.0%"] },
-      { cells: ["GPT-6.2 Sol", "87.9%", "87.5%", "97.0%", "93.9%", "72.7%"] },
+      { cells: ["Qwen4-35B-A3B (OpenRouter)", "18.2%", "25.0%", "48.5%", "6.1%", "0.0%"] },
+      {
+        cells: ["Nemotron 3.5 Super VL 120B (Baseten)", "19.2%", "10.2%", "45.5%", "12.1%", "0.0%"],
+      },
+      { cells: ["DeepSeek V4.1 Flash (OpenRouter)", "24.2%", "26.1%", "69.7%", "3.0%", "0.0%"] },
+      {
+        cells: ["Nemotron 3 Ultra 550B (Baseten)", "25.3%", "13.6%", "60.6%", "12.1%", "3.0%"],
+      },
+      { cells: ["Claude Haiku 5.5 (OpenRouter)", "34.3%", "37.5%", "72.7%", "30.3%", "0.0%"] },
+      { cells: ["GLM-5.4 (Baseten)", "50.5%", "—", "84.8%", "45.5%", "21.2%"] },
+      { cells: ["GPT-6.2 Sol (OpenRouter)", "87.9%", "87.5%", "97.0%", "93.9%", "72.7%"] },
     ],
   },
   generalCheck: {
@@ -209,8 +216,8 @@ consts: 0: None, 1: 1
   ],
   results: [
     "Reproducibility stays tight across three seeds: 70.7% held-out (70/99 on every seed, std 0.0 pp) and 65.5% fresh (58, 58, and 57 of 88, std 0.54 pp). Every fresh package shipped after our corpus snapshot, ruling out memorized PyPI source.",
-    "Our 8B LoRA beats every hosted model tested except GPT-6.2 Sol — ahead of Qwen4-35B-A3B (18.2%), DeepSeek V4.1 Flash (24.2%), and Claude Haiku 5.5 (34.3%). Almost the entire remaining gap to GPT-6.2 Sol sits in the >400-instruction cliff (39.4% vs. 72.7% held-out).",
-    "How models fail tells half the story. Mid-tier hosted baselines mostly wash out before bytecode comparison by dropping or renaming the target function: 70/81 held-out misses for Qwen4-35B-A3B, 69/75 for DeepSeek V4.1 Flash, and 29/65 for Claude Haiku 5.5. Neither our adapter nor GPT-6.2 Sol fails that way.",
+    "Our 8B LoRA beats six of seven hosted baselines tested — ahead of Qwen4-35B-A3B (18.2%), NVIDIA Nemotron 3.5 Super VL 120B (19.2%), DeepSeek V4.1 Flash (24.2%), NVIDIA Nemotron 3 Ultra 550B (25.3%, 69× larger than our 8B model), Claude Haiku 5.5 (34.3%), and GLM-5.4 (50.5%). Only GPT-6.2 Sol (87.9%) stays ahead, with most of the gap in the >400-instruction cliff (39.4% vs. 72.7% held-out).",
+    "How models fail separates two distinct regimes. OpenRouter mid-tier models mostly wash out before bytecode comparison by dropping or renaming the target function (70/81 held-out misses for Qwen4-35B-A3B, 69/75 for DeepSeek V4.1 Flash, 29/65 for Claude Haiku 5.5; GLM-5.4 hits 14/49 empty/missing). By contrast, Baseten-hosted Nemotron 120B and 550B Ultra emit valid target-named Python (only 1/187 truncated at 4,096 tokens) but miss the CPython 3.12 instruction stream on 65/80 and 69/74 held-out failures — showing that raw parameter scale alone does not teach CPython 3.12 lowering.",
     "Across 3 seeds, our adapter always emits a target-named function: its 87 held-out misses split into 68 instruction-stream mismatches, 19 syntax errors, and 0 signature errors; its 91 fresh misses are 58 instruction mismatches, 30 syntax errors, and 3 signature mismatches (the same item caught on all 3 seeds). GPT-6.2 Sol's 12 held-out misses are 6 instruction mismatches, 4 syntax errors, and 2 exception-table mismatches.",
     "Prior public CPython 3.12 work (`BlazingCustoms/pybytecode-v3-1.5b`, Aug 2026) posted 84% overall but 0% above 400 instructions. Length-stratifying every split here forces the >400-instruction regime into plain sight.",
   ],
@@ -286,6 +293,57 @@ consts: 0: None, 1: 1
         "Base and LoRA ran back-to-back inside one job on 1× RTX 6000 PRO via vLLM 0.32.0 (`--max-model-len 32768 --enable-lora --max-lora-rank 64`), greedy decoding (`temperature 0.0`), 2,048 max new tokens, concurrency 32, across seeds 0, 1, and 2. Both models across all 3 seeds plus the 30-prompt general check finished in 16.0 minutes (961.3 s total; 1.23–1.46 min/seed).",
         "Held-out accuracy is invariant across all three seeds (70/99 every seed, std 0.0 pp). Fresh moves by at most one function from vLLM continuous-batching floating-point tie-breaking (58, 58, and 57 of 88, std 0.54 pp).",
       ],
+    },
+    {
+      title: "Isolated verification on Baseten microVM Sandboxes",
+      paragraphs: [
+        "Bytecode decompilation outputs arbitrary untrusted LLM-generated Python. Even without executing candidate code, running `compile()` and recursive code-object inspection on untrusted strings belongs in an isolated microVM rather than on the host training or evaluation node.",
+        "`competition/decompile/baseten_sandbox.py` adds `--verify-backend baseten` to `eval.py` (defaulting to `local` so the judges' token-free command stays unchanged). It boots an ephemeral `baseten/py-app:latest` microVM (`cpu=2`, `4096 MiB`, `TTL_IDLE=5m`, `TTL_MAX_AGE=30m`, guaranteed `DELETE` on exit), verifies native CPython 3.12 (`3.12.16` on Debian 13), stages `verifier.py` and batched payloads, and returns exact `(ok, kind, feedback)` diagnostics for both single-turn evals and multi-turn repair loops.",
+        "Across four live microVMs (0 leaked, 3.0–5.8 s boot, 3.85–9.35 s per 187-item verification), 660 of 660 live verifications — 187 end-to-end `dummy:gold` checks plus all 473 Baseten Model API completions across Nemotron 120B, Nemotron 550B Ultra, and GLM-5.4 — matched our host macOS CPython 3.12.13 verifier with 100.0% exact agreement across all eight outcome categories (`exact`, `instructions`, `syntax`, `consts`, `missing_function`, `cellvars`, `varnames`, and `args`). Full artifacts are tracked in `competition/decompile/artifacts/`.",
+      ],
+      table: {
+        caption:
+          "Live Baseten microVM Sandbox verification runs (`baseten/py-app:latest`, CPython 3.12.16, 2 vCPU / 4 GiB, 0 leaked).",
+        columns: ["Live Run", "Splits", "Verified", "Boot / Verify", "Host Parity"],
+        rows: [
+          {
+            cells: [
+              "dummy:gold end-to-end smoke",
+              "eval + fresh",
+              "187",
+              "5.75 s / 3.85 s",
+              "187 / 187 (100%)",
+            ],
+          },
+          {
+            cells: [
+              "Nemotron 3.5 Super VL 120B",
+              "eval + fresh",
+              "187",
+              "5.42 s / 9.35 s",
+              "187 / 187 (100%)",
+            ],
+          },
+          {
+            cells: [
+              "Nemotron 3 Ultra 550B",
+              "eval + fresh",
+              "187",
+              "3.02 s / 7.28 s",
+              "187 / 187 (100%)",
+            ],
+          },
+          {
+            cells: [
+              "GLM-5.4 (held-out eval)",
+              "eval",
+              "99",
+              "ephemeral (cleaned)",
+              "99 / 99 (100%)",
+            ],
+          },
+        ],
+      },
     },
     {
       title: "Why our offline GRPO + White Circle round did not ship",
@@ -364,8 +422,12 @@ VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python competition/decompile/eval.py \\
       use: "Final 3-seed base + adapter + general-check eval on 1× RTX 6000 PRO (16.0 min via vLLM 0.32.0), earlier adapter evals, GRPO rollouts with vLLM, GRPO training, and White Circle scoring jobs. About $12.",
     },
     {
+      name: "Baseten",
+      use: "Both Baseten Sandboxes and Baseten Model APIs: implemented `competition/decompile/baseten_sandbox.py` (`--verify-backend baseten`) to isolate CPython 3.12.16 compilation verification inside ephemeral `baseten/py-app:latest` microVMs (4 live sandboxes, 0 leaked, 660/660 = 100.0% host parity, 10 offline unit tests), and evaluated three giant hosted open-weight baselines via `https://inference.baseten.co/v1` (NVIDIA Nemotron 3.5 Super VL 120B 19.2%/10.2%, NVIDIA Nemotron 3 Ultra 550B 25.3%/13.6%, and GLM-5.4 50.5% held-out; 473 live calls, ~$2.38 total spend before an org billing pause on GLM-5.4 fresh).",
+    },
+    {
       name: "Firecrawl",
-      use: "Stack Exchange replay pool (194 calls, 970 credits) and GitHub repository search for fresh-split candidates (up to 50 credits; no new eligible PyPI packages added), plus pilot/retry calls (~1,300 credits total).",
+      use: "Firecrawl Alexandria structured search built the Stack Exchange replay pool across 19 sites (194 calls, 970 credits) and GitHub repository search for fresh-split candidates (up to 50 credits; no new eligible PyPI packages added), plus pilot/retry calls (~1,300 credits total).",
     },
     {
       name: "OpenRouter",
@@ -377,14 +439,14 @@ VLLM_SERVER_URL=http://127.0.0.1:8000/v1 python competition/decompile/eval.py \\
     },
     {
       name: "Lovable",
-      use: "Built and published this public no-sign-in interactive showcase (synced repo https://github.com/pavanmanishd/halo-writeups), featuring the 6-model × 2-split CPython 3.12 failure-mode explorer, interactive opcode-to-source cross-highlighter and 8-check verifier inspector, verbatim 30-prompt Base vs. Tuned general-check diff viewer, and the cross-track Halo benchmark workbench.",
+      use: "Built and published this public no-sign-in interactive showcase (synced repo https://github.com/pavanmanishd/halo-writeups), featuring the 9-model × 2-split CPython 3.12 failure-mode explorer (including Baseten-hosted 120B/550B/GLM-5.4 baselines), interactive opcode-to-source cross-highlighter and 8-check verifier inspector, verbatim 30-prompt Base vs. Tuned general-check diff viewer, and the cross-track Halo benchmark workbench.",
     },
   ],
   thirdParty: [
     "Base model: mistralai/Ministral-3-8B-Instruct-2512-BF16.",
     "Code: 1,500 pinned PyPI sdists (1,484 downloaded; 1,397 yielding verified functions), each listed with version, license, evidence, and sha256 in items/packages.jsonl of the dataset. No sdist is redistributed.",
     "Questions: Stack Exchange, CC BY-SA, with source URL and license on every row. Replay answers were generated unedited by the base model.",
-    "Baselines: Qwen4-35B-A3B, DeepSeek V4.1 Flash, Claude Haiku 5.5, and GPT-6.2 Sol via OpenRouter.",
+    "Baselines: Qwen4-35B-A3B, DeepSeek V4.1 Flash, Claude Haiku 5.5, and GPT-6.2 Sol via OpenRouter; NVIDIA Nemotron 3.5 Super VL 120B, NVIDIA Nemotron 3 Ultra 550B, and GLM-5.4 via Baseten Model APIs (verified in Baseten Sandboxes).",
     "Software: Halo, CPython 3.12, vLLM 0.32.0, PEFT, transformers.",
   ],
   limits: [

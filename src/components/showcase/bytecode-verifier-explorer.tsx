@@ -69,8 +69,9 @@ function getBucketScore(
   model: DecompileModelMatrixRow,
   split: DecompileSplit,
   bucket: BucketFilter,
-): { exactPct: number; solved: number; attempts: number } {
+): { exactPct: number; solved: number; attempts: number } | null {
   const splitData = model[split];
+  if (!splitData) return null;
   if (bucket === "all") {
     return {
       exactPct: splitData.exactPct,
@@ -123,11 +124,11 @@ function ModelsExplorerPanel() {
   const [selectedModelId, setSelectedModelId] = React.useState<string>("ministral-lora");
 
   const rankedModels = React.useMemo(() => {
-    return [...ftMistralModels]
-      .map((model) => ({
-        model,
-        metrics: getBucketScore(model, split, bucket),
-      }))
+    return ftMistralModels
+      .flatMap((model) => {
+        const metrics = getBucketScore(model, split, bucket);
+        return metrics ? [{ model, metrics }] : [];
+      })
       .sort((a, b) => {
         if (b.metrics.exactPct !== a.metrics.exactPct) {
           return b.metrics.exactPct - a.metrics.exactPct;
@@ -137,14 +138,14 @@ function ModelsExplorerPanel() {
       });
   }, [split, bucket]);
 
-  const selectedModel =
-    ftMistralModels.find((m) => m.id === selectedModelId) ?? ftMistralModels[1]!;
   const baseModel = ftMistralModels.find((m) => m.isBase) ?? ftMistralModels[0]!;
   const oursModel = ftMistralModels.find((m) => m.isOurs) ?? ftMistralModels[1]!;
+  const candidateModel = ftMistralModels.find((m) => m.id === selectedModelId) ?? oursModel;
+  const selectedModel = candidateModel[split] ? candidateModel : oursModel;
 
-  const selectedSplit = selectedModel[split];
-  const baseSplit = baseModel[split];
-  const oursSplit = oursModel[split];
+  const selectedSplit = selectedModel[split]!;
+  const baseSplit = baseModel[split]!;
+  const oursSplit = oursModel[split]!;
 
   return (
     <div className="space-y-4">
@@ -200,7 +201,7 @@ function ModelsExplorerPanel() {
         </div>
       </div>
 
-      {/* 6-Model Horizontal Bar Comparison */}
+      {/* 9-Model Horizontal Bar Comparison */}
       <div className="rounded-[8px] border border-border bg-background p-3.5 sm:p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -263,7 +264,7 @@ function ModelsExplorerPanel() {
                     ) : null}
                   </div>
                   <span className="block truncate font-mono text-[10px] text-ink-2">
-                    {model[split].seeds === 3 ? "3 greedy seeds" : "1 greedy run · OpenRouter"}
+                    {model.provider}
                   </span>
                 </div>
 
@@ -420,7 +421,7 @@ function ModelsExplorerPanel() {
               {oursSplit.failureKinds.varnames}) to zero while maintaining{" "}
               <code>missing_function = 0</code>.
             </span>
-          ) : selectedSplit.failureKinds.missing_function > 0 ? (
+          ) : selectedSplit.failureKinds.missing_function >= 10 ? (
             <span>
               <strong className="text-ink">
                 Why {selectedModel.shortName} trails our 8B LoRA:
@@ -434,14 +435,31 @@ function ModelsExplorerPanel() {
               renaming the target <code>def</code>), whereas our LoRA hits{" "}
               <code>missing_function = 0</code> on every seed.
             </span>
+          ) : selectedSplit.exactPct < oursSplit.exactPct ? (
+            <span>
+              <strong className="text-ink">
+                Why {selectedModel.shortName} trails our 8B LoRA:
+              </strong>{" "}
+              Unlike mid-tier OpenRouter models, {selectedModel.shortName} emits valid target-named
+              Python (<code>missing_function = {selectedSplit.failureKinds.missing_function}</code>
+              ), yet misses CPython 3.12 lowering on {
+                selectedSplit.failureKinds.instructions
+              } of {selectedSplit.totalFailed} failures (
+              {(
+                (selectedSplit.failureKinds.instructions / selectedSplit.totalFailed) *
+                100
+              ).toFixed(0)}
+              %), landing at {selectedSplit.exactPct.toFixed(1)}% vs. our 8B LoRA&apos;s{" "}
+              {oursSplit.exactPct.toFixed(1)}%.
+            </span>
           ) : (
             <span>
               <strong className="text-ink">Comparison vs. our 8B LoRA:</strong> {selectedModel.name}{" "}
               matches our LoRA on short functions (
-              {selectedModel[split].buckets["<100"].exactPct.toFixed(1)}% vs{" "}
+              {selectedSplit.buckets["<100"].exactPct.toFixed(1)}% vs{" "}
               {oursSplit.buckets["<100"].exactPct.toFixed(1)}%) and holds its remaining edge on{" "}
               <code>&gt;400</code>-instruction functions (
-              {selectedModel[split].buckets[">400"].exactPct.toFixed(1)}% vs{" "}
+              {selectedSplit.buckets[">400"].exactPct.toFixed(1)}% vs{" "}
               {oursSplit.buckets[">400"].exactPct.toFixed(1)}%).
             </span>
           )}
@@ -963,7 +981,7 @@ export function BytecodeVerifierExplorer() {
             )}
           >
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>6-Model Failure-Mode Explorer</span>
+            <span>9-Model Failure-Mode Explorer</span>
           </button>
           <button
             type="button"

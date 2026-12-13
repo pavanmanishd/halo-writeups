@@ -266,7 +266,7 @@ export function FtEntryPage({ entry }: { entry: FtEntry }) {
                   wide
                   n={fig()}
                   label="Verified CPython 3.12 eval explorer · 6 models × 2 splits × 8 verifier checks"
-                  title="6-model failure-mode explorer and interactive opcode cross-highlighter"
+                  title="9-model failure-mode explorer and interactive opcode cross-highlighter"
                   caption="Compare all 6 evaluated models across held-out PyPI (99 functions) and unseen fresh repos (88 functions) by instruction-length bucket and CPython verifier failure kind, then inspect how `verifier.py` checks 8 code-object properties with live Python-to-bytecode cross-highlighting."
                 >
                   <BytecodeVerifierExplorer />
