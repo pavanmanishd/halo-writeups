@@ -18,9 +18,9 @@ interface HeadlineMetric {
 const headlineMetrics: HeadlineMetric[] = [
   {
     slug: "opt-mistral",
-    value: "35.43×",
+    value: "79.01×",
     label: "Mistral Small 4 data processing",
-    detail: "1,436.9 → 50,916.5 rows/s · 16 CPUs",
+    detail: "1,410.9 → 111,482.7 rows/s · 16 CPUs",
     key: true,
   },
   {
