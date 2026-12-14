@@ -25,9 +25,9 @@ const headlineMetrics: HeadlineMetric[] = [
   },
   {
     slug: "opt-hf",
-    value: "3.10×",
+    value: "3.54×",
     label: "Qwen3-4B offline GRPO",
-    detail: "6.96 → 21.6 samples/s · 1× H200",
+    detail: "7.26 → 25.7 samples/s · 1× H200",
   },
   {
     slug: "ft-mistral",

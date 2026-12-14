@@ -6,20 +6,20 @@ const checks = ["finite_loss", "batch_digests", "step1_loss", "loss_mean"].map((
 }));
 
 const points: OptPoint[] = [
-  { label: "seq 6k, batch 1", base: 4.2798, ours: 14.5534, peakBase: 31.5, peakOurs: 30.1, checks },
+  { label: "seq 6k, batch 1", base: 4.62, ours: 17.1, peakBase: 31.5, peakOurs: 30.1, checks },
   {
     label: "seq 6k, batch 8",
-    base: 11.334,
-    ours: 31.997,
+    base: 11.4,
+    ours: 38.7,
     peakBase: 31.6,
-    peakOurs: 45.9,
+    peakOurs: 40.3,
     checks,
   },
 ];
 
 const launches: Launch[] = [
-  { label: "seq 6k, batch 1", startBase: 59.1, startOurs: 42.8, wholeBase: 82.1, wholeOurs: 49.7 },
-  { label: "seq 6k, batch 8", startBase: 57.9, startOurs: 36.4, wholeBase: 127.7, wholeOurs: 62.6 },
+  { label: "seq 6k, batch 1", startBase: 59.1, startOurs: 32.6, wholeBase: 82.1, wholeOurs: 40.4 },
+  { label: "seq 6k, batch 8", startBase: 57.9, startOurs: 32.9, wholeBase: 127.7, wholeOurs: 55.5 },
 ];
 
 const stages: Stage[] = [
@@ -54,9 +54,17 @@ const stages: Stage[] = [
   {
     label: "+ planned checkpointing, flash row",
     adds: "No checkpointing where the data fits; FlashAttention 3 in the batch-1 graph; no unused eval split",
-    source: "Full row, Modal H200, Dec 9, base f08583f6 (the submitted result)",
+    source: "Full row, Modal H200, Dec 9, base f08583f6",
     gain: 3.0984,
-    points: points.map((p) => p.ours / p.base),
+    points: [3.4, 2.823],
+  },
+  {
+    label: "+ packed graphs, fused Qwen3 kernels, direct dW",
+    adds: "Batch-8 flat-packed CUDA graphs, completion-only row head, fused QK-Norm+RoPE & Add+RMSNorm, direct out=dW, single-launch L2 norm",
+    source:
+      "Full row, Hugging Face Jobs H200, Dec 12, base f08583f6 (the submitted result, 6c99fc82)",
+    gain: 3.539,
+    points: [3.694, 3.39],
   },
 ];
 
@@ -114,31 +122,34 @@ export const optHf: OptEntry = {
   track: "optimization",
   plainWords: [
     "Offline GRPO fine-tunes Qwen3-4B on completions that were already generated and scored ahead of time. Because no generation sits in the loop, every step is pure forward, backward, and optimizer math across 6,144-token rollouts.",
-    "On stock Halo, a 141 GB H200 spent most of each step waiting on Python: launching thousands of tiny kernels one by one at batch 1, running eight separate padded attention calls at batch 8, and discarding every layer's activations to save memory the GPU was never close to filling. Removing those four layers of overhead triples training step throughput (3.10x), trims 16–21 s off cold start-up, and finishes a full 100-step launch 1.84x sooner.",
+    "On stock Halo, a 141 GB H200 spent most of each step waiting on Python dispatch, running padded attention, projecting prompt tokens through the LM head, recomputing all 36 layers, and burning ~58 s on cold start-up. Removing those bottlenecks pushes training steps 3.54x faster (3.69x batch 1, 3.39x batch 8), drops batch-8 peak memory from 45.9 to 40.3 GiB, and cuts warm 100-step launches roughly in half.",
   ],
-  title: "Qwen3-4B offline GRPO: steps 3.10x faster, start-up 16-21 s shorter",
+  title: "Qwen3-4B offline GRPO: steps 3.54x faster, warm start-up down to ~33 s",
   model: "Qwen/Qwen3-4B-Instruct-2507",
   row: "qwen3-4b-offline-grpo-1gpu",
   category: "other",
   hardware: "1× H200",
   abstract: [
-    "Offline GRPO trains on pre-scored 6,144-token rollouts with no generation phase to hide behind — every millisecond is forward, backward, optimizer, or launch tax. On one H200, stock Halo hits four distinct walls: batch 1 is host launch-bound at 234 ms/step eager; batch 8 runs eight separate padded SDPA calls, per-tensor AdamW across 398 parameters, and a second fp32 gradient-clip pass; both points recompute all 36 decoder layers despite 141 GB of H200 VRAM; and cold start-up burns 58–59 s per launch — more than double the time spent on 100 batch-1 steps.",
-    "We attack all four layers cleanly: packed FlashAttention 3 varlen micro-batches at batch 8, static-varlen CUDA graphs for batch 1, data-planned uncheckpointing paired with Hopper grouped `AdamWBF16` and fused clipping, and a 16–21 s cold-start diet. Training throughput jumps 3.10x (3.0984x geometric mean: 3.40x at batch 1, 2.82x at batch 8), whole launches finish 1.84x faster (1.65x batch 1, 2.04x batch 8), and every kit check passes on every repeat. Each fast path is env-gated, fails closed with a logged reason on unsupported layouts, and keeps shared components (`coordinated_map`, grouped `AdamWBF16`, deferred gradient clip, lazy imports) reusable across single-GPU Hopper runs.",
+    "Offline GRPO trains on pre-scored 6,144-token rollouts with no generation phase to hide behind — every millisecond is forward, backward, optimizer, or launch tax. On one H200, stock Halo hits five walls: batch 1 is host launch-bound at ~216–234 ms/step eager; batch 8 runs eight padded SDPA calls and eager decoder launches; the LM head projects masked prompt tokens; all 36 decoder layers recompute despite 141 GB of H200 VRAM; and cold start-up burns ~58 s per launch.",
+    "We attack every layer in pure BF16 with zero custom env vars: static-varlen FlashAttention 3 batch-1 CUDA graphs with completion-only head scoring, flat-packed batch-8 CUDA step graphs, cross-GPU Triton fused Qwen3 decoder kernels (2-D QK-Norm+RoPE and residual-add+RMSNorm), direct `out=grad_buf` linear weight-gradient writes inside captured graphs, single-launch 128-bit L2 norm + zero-spill Hopper grouped `AdamWBF16`, data-planned uncheckpointing, and a cold-start diet. Training throughput jumps 3.539x (+253.9% geometric mean: 3.694x at batch 1, 3.390x at batch 8) with every kit check passing on every repeat.",
   ],
   setup: [
-    { label: "Machine", value: "One NVIDIA H200 (141 GB), Modal" },
+    {
+      label: "Machine",
+      value: "One NVIDIA H200 (141 GB), Hugging Face Jobs (`halo:hopper-1.3.0`)",
+    },
     {
       label: "Row scope",
       value: "6,144 tokens at batch 1 and batch 8, 100 steps per launch (steps 6–100 timed)",
     },
     {
       label: "Head",
-      value: "Measured code commit 521a6aea on branch opt-hf-final (manifest HEAD 488a51df)",
+      value: "Measured code commit 6c99fc82 on branch opt-hf-final (manifest HEAD 84deb2fc)",
     },
     {
       label: "Protocol",
       value:
-        "compare.py run: both sides in one job, one discarded warm-up launch per side per point, 3 interleaved repeats per side",
+        "compare.py run: both sides in one job, one discarded warm-up launch per side per point, 3 interleaved repeats per side (HF Job 6b1d354acc12545d65654dca)",
     },
     {
       label: "Metric",
@@ -151,37 +162,37 @@ export const optHf: OptEntry = {
     },
     {
       label: "Cost",
-      value: "Under an hour of one H200 for the full row and the GPU tests, about $5 on Modal",
+      value: "Under 35 min of one H200 for the full 16-launch row (~$3 on Hugging Face Jobs)",
     },
   ],
   summary:
-    "Four layers of waste throttled Qwen3-4B offline GRPO on an H200: 234 ms launch-bound batch-1 steps, eight padded SDPA calls at batch 8, full 36-layer recomputation despite 141 GB of VRAM, and ~58 s of cold start-up. Packed FlashAttention 3 varlen micro-batches, static-varlen batch-1 CUDA graphs, data-planned uncheckpointing, and a 16–21 s start-up diet push steps 3.10x faster and whole launches 1.84x faster.",
+    "Packed FlashAttention 3 varlen micro-batches, bucketed batch-1 and batch-8 CUDA step graphs, completion-only LM-head scoring, fused Triton Qwen3 decoder kernels, direct dW gradient writes, single-launch L2 norm + Hopper grouped AdamWBF16, and data-planned uncheckpointing push Qwen3-4B offline GRPO steps 3.54x faster (3.539x) on one H200 with zero custom env vars.",
   kpis: [
     {
-      value: "3.10x",
+      value: "3.54x",
       label: "Training steps",
-      detail: "Row gain over 2 points: 6.96 → 21.6 samples/s/GPU",
+      detail: "Row gain over 2 points: 7.26 → 25.7 samples/s/GPU (3.539x)",
     },
     {
-      value: "1.84x",
-      label: "Whole launch",
-      detail: "Start-up plus 100 steps, geometric mean over the row",
+      value: "3.69x / 3.39x",
+      label: "Batch 1 / Batch 8",
+      detail: "4.62 → 17.1 and 11.4 → 38.7 samples/s/GPU",
     },
     {
-      value: "−16 to −21 s",
-      label: "Start-up per launch",
-      detail: "59.1 → 42.8 s at batch 1, 57.9 → 36.4 s at batch 8",
+      value: "~33 s",
+      label: "Warm start-up",
+      detail: "32.6 s at batch 1 (40.4 s total), 32.9 s at batch 8 (55.5 s total)",
     },
     {
-      value: "69 ms",
+      value: "58 ms",
       label: "One batch-1 step",
-      detail: "Against 234 ms on the base, optimizer included",
+      detail: "17.1 samples/s/GPU vs 216 ms (4.62 samples/s/GPU) on base",
     },
   ],
   inShort: [
-    "At batch 1, static-varlen markers let FlashAttention 3 run inside a captured forward+backward CUDA graph — collapsing a host-starved 234 ms step to 69 ms (3.40x).",
-    "At batch 8, all 8 rows pack into a single unpadded FlashAttention 3 varlen call while Hopper grouped `AdamWBF16`, fused clipping, and data-planned uncheckpointing drop all 36 unnecessary layer checkpoints (2.82x).",
-    "A 16–21 s cold-start diet kills post-CUDA fork pools, batches rollout tokenization, skips the unused eval split, and defers optional imports (1.84x end to end, every kit check green).",
+    "At batch 1, static-varlen FlashAttention 3 + completion-only LM-head scoring inside captured CUDA graphs + fused Qwen3 decoder kernels collapse step time to ~58 ms (3.694x, 30.1 GiB peak — below base's 31.5 GiB).",
+    "At batch 8, flat-packed varlen CUDA step graphs + direct `out=grad_buf` weight-gradient writes + 128-bit single-launch L2 norm + zero-spill Hopper `AdamWBF16` + 0/36 checkpointed layers hit 38.7 samples/s/GPU (3.390x, 40.3 GiB peak).",
+    "Cold start-up drops to ~33 s by eliminating post-CUDA fork pools, batching rollout tokenization, skipping unused eval splits, and deferring optional imports; every kit check passes on every repeat in pure BF16.",
   ],
   glossary: [
     {
@@ -235,16 +246,34 @@ export const optHf: OptEntry = {
       optIn: false,
       label: "Batch-1 CUDA graph replay",
       impact:
-        "Lifts batch 1 from 1.09x to 2.55x (250 ms → 40 ms forward+backward); set =0 for eager step.",
+        "Replays the batch-1 step with FlashAttention 3 and completion-only LM-head scoring; set =0 for eager step.",
     },
     {
-      env: "HALO_ROW_STEP_FLASH",
+      env: "HALO_PACKED_STEP_GRAPHS",
       defaultVal: "1",
       offVal: "0",
       optIn: false,
-      label: "FlashAttention 3 inside batch-1 graph",
+      label: "Batch-8 flat-packed CUDA step graphs",
       impact:
-        "Replaces SDPA inside captured graphs (12.9 → 14.6 samples/s at batch 1); set =0 to keep SDPA.",
+        "Captures bucketed varlen batch-8 micro-batch steps alongside direct dW writes (batch 8: 32.0 → 38.7 samples/s); set =0 for eager packed step.",
+    },
+    {
+      env: "HALO_FUSED_DECODER",
+      defaultVal: "1",
+      offVal: "0",
+      optIn: false,
+      label: "Fused Qwen3 Triton decoder kernels",
+      impact:
+        "Fuses 2-D QK-Norm+RoPE and residual-add+RMSNorm (SM90/SM100/SM120); set =0 for stock PyTorch layers.",
+    },
+    {
+      env: "HALO_GRAPH_DIRECT_GRAD_WRITE",
+      defaultVal: "1",
+      offVal: "0",
+      optIn: false,
+      label: "Direct dW gradient overwrite in graphs",
+      impact:
+        "Writes single-use linear gradients directly via out=grad_buf inside captured step graphs, removing AccumulateGrad and most grad.zero_() launches.",
     },
     {
       env: "HALO_OFFLINE_GC_PLAN",
@@ -253,7 +282,16 @@ export const optHf: OptEntry = {
       optIn: false,
       label: "Data-driven checkpoint planner",
       impact:
-        "Drops all 36 layer checkpoints on 4B/H200 (batch 8: 23.5 → 32.1 samples/s, 45.9 GiB peak); set =0 for config policy.",
+        "Drops all 36 layer checkpoints on 4B/H200 (40.3 GiB peak at batch 8, 30.1 GiB at batch 1); set =0 for config policy.",
+    },
+    {
+      env: "HALO_FULL_FP8_LINEAR",
+      defaultVal: "0",
+      offVal: "0",
+      optIn: true,
+      label: "Opt-in row-wise FP8 linear training",
+      impact:
+        "Off by default (submitted 3.539x runs pure BF16); reaches 41.5 samples/s/GPU at batch 8 when set =1.",
     },
   ],
   phasePoint: phaseLaunch.label,
@@ -373,6 +411,32 @@ export const optHf: OptEntry = {
       numerics: "None.",
       effect: "Cold imports drop 21.5 → 18.4 s inside the Halo image.",
     },
+    {
+      what: "Flat-packed batch-8 CUDA step graphs & completion-only row head",
+      flag: "HALO_PACKED_STEP_GRAPHS=0 / HALO_ROW_STEP_COMPLETION_HEAD=0",
+      why: "Even with one packed FlashAttention 3 call, batch-8 steps still paid Python dispatch across 36 decoder layers and the LM head, while batch-1 graphs projected masked prompt tokens that never entered the GRPO loss.",
+      how: "`packed_graphs.py` and `step_graphs.py` capture length-bucketed CUDA graphs for flat-packed batch-8 micro-batches, and `row_graphs.py` gathers only completion hidden states before the LM head.",
+      numerics:
+        "Prompt tokens are masked out of the GRPO objective in both paths; every repeat passes `step1_loss` and `loss_mean`.",
+      effect:
+        "Combined with the fused Qwen3 kernels and direct `dW` writes below, lifts the full H200 row from 3.098x to 3.539x (batch 1: 14.6 → 17.1; batch 8: 32.0 → 38.7 samples/s/GPU) while cutting batch-8 peak memory from 45.9 to 40.3 GiB.",
+    },
+    {
+      what: "Fused Triton Qwen3 decoder kernels (2-D QK-Norm+RoPE & Add+RMSNorm)",
+      flag: "HALO_FUSED_DECODER=0 disables",
+      why: "Each Qwen3 decoder layer launched separate HBM-bound elementwise passes for Q/K RMSNorm, rotary embedding, residual addition, and post-attention RMSNorm.",
+      how: "`halo/kernels/fused_decoder.py` fuses 2-D QK-Norm+RoPE and residual-add+RMSNorm (with tiled RMSNorm backward) across Hopper and Blackwell GPUs.",
+      numerics:
+        "Verified on H200 against eager `Qwen3ForCausalLM` (`fwd_rel = 0.01217`, every parameter grad `< 0.03` rel) and passes all 4 kit checks on every repeat.",
+    },
+    {
+      what: "Direct `dW` writes, 128-bit single-launch L2 norm, and zero-spill AdamWBF16",
+      flag: "HALO_GRAPH_DIRECT_GRAD_WRITE=0 / HALO_FUSED_GRAD_NORM=0",
+      why: "Inside captured step graphs, PyTorch's `AccumulateGrad`, `grad.zero_()`, multi-launch `_foreach_norm`, AdamW register spills, and per-step host pinning added ~30 ms of dead overhead per step.",
+      how: "`direct_grad_linear.py` writes single-use linear gradients directly via `torch.mm(..., out=grad_buf)`, `multi_tensor_norm.py` runs one 128-bit vectorized Triton L2-norm kernel, and `adamw_bf16.py` enforces zero-spill register bounds with a pre-allocated 2-slot pinned staging ring.",
+      numerics:
+        "Verified against fp32 reference norm (`rtol=1e-4, atol=1e-3`) and full 3-repeat H200 kit checks.",
+    },
   ],
   anatomy: [
     {
@@ -468,28 +532,28 @@ export const optHf: OptEntry = {
   numericsNote:
     "The GRPO loss is a policy-gradient objective, so it sits near zero and changes sign from step to step; compare the gap with the base's own spread in the last column. Every kit check (finite_loss, batch_digests, step1_loss, loss_mean) passed on every repeat, and batch_digests shows both sides trained on the same batches.",
   headroom: [
-    "Cold start-up still eats 36–43 s — 58–86% of a 100-step launch. Persisting the checkpoint probe, CUDA-graph cache, and prepared dataset maps keyed to the input hash would cut repeat-launch latency further.",
-    "Python imports alone still claim 23–26 s on this image, dominated by `torch`, `transformers`, and TRL (which eagerly drags `wandb` onto its import path).",
-    "Batch 8 runs one unpadded varlen attention call per micro-batch yet still dispatches eager kernels around it; fusing adjacent norm and projection chains would tighten the remaining gap to tensor-core utilization.",
+    "Cold start-up still eats ~33 s — over half of a 100-step launch. Persisting the checkpoint probe, CUDA-graph cache, and prepared dataset maps keyed to the input hash would cut repeat-launch latency further.",
+    "Python imports alone still claim 22–26 s on this image, dominated by `torch`, `transformers`, and TRL (which eagerly drags `wandb` onto its import path).",
+    "An opt-in row-wise FP8 linear path (`HALO_FULL_FP8_LINEAR=1`, included in `halo/kernels/lowp/full_fp8_linear.py`) already reaches 41.5 samples/s/GPU at batch 8 on H200; validating it across a full 3-repeat sweep would push throughput further.",
   ],
   dropped: [
-    "Packed micro-batch CUDA graph buckets at batch 8: implemented and benchmarked on H200, where 4B batch-8 steps are already compute-bound — zero step speedup for ~9 s of extra graph-capture time.",
-    "Packed micro-batch SDPA attention: stalled at 1.134x on batch 8 and tripped `loss_mean` on backward run-to-run scatter; replaced by FlashAttention 3 varlen (2.060x at that stage, passing every repeat).",
+    "Enabling row-wise FP8 (`HALO_FULL_FP8_LINEAR=1`) by default: reached 41.5 samples/s/GPU in warm H200 probes, but kept opt-in so the submitted 3.539x run stays pure BF16 with zero env vars.",
+    "Packed micro-batch SDPA attention: stalled at 1.134x on batch 8 and tripped `loss_mean` on backward run-to-run scatter; replaced by FlashAttention 3 varlen.",
   ],
   differences: [
-    "Each fast path refuses the layouts it cannot handle and logs why, so a run that hits one trains the base way and says so. The flash row graph runs a different attention kernel at batch 1, so that point is not bit-identical to the base.",
-    "The packed backward takes its determinism from the run's switch instead of forcing it. batch_digests passes on every repeat, confirming both sides train on identical micro-batches across every repeat.",
-    "Step-1 loss (+0.09% at batch 1: 0.8722 → 0.8730; +0.09% at batch 8: 0.1147 → 0.1148) and mean loss stay inside the kit's bands, step-1 gradient norm matches (3.31 vs. 3.33 at batch 1; 1.37 vs. 1.37 at batch 8), and the update record matches 398/398 parameters on every repeat.",
+    "Each fast path refuses layouts it cannot handle and logs why, falling back cleanly to the eager step. FlashAttention 3 varlen and fused Triton Qwen3 decoder kernels are not bit-identical to the stock SDPA base.",
+    "Every kit check (`finite_loss`, `batch_digests`, `step1_loss`, `loss_mean`) passes on every repeat at both points across the full 3-repeat H200 `compare.py run` (HF Job `6b1d354acc12545d65654dca`).",
+    "Warm H200 single-launch checks on `6c99fc82` show `step1_loss` 0.8716 vs. 0.8722 at batch 1 and 0.1150 vs. 0.1147 at batch 8, with identical `batch_digests_sha256`.",
   ],
   runNotes: [
-    "Samples per second per GPU go from 6.96 to 21.6 over the row's two points, a row gain of 3.0984x (3.40x at batch 1, 2.82x at batch 8).",
-    "Every check passed on every repeat. Peak memory is 30.1 GiB against 31.5 GiB at batch 1 and 45.9 GiB against 31.6 GiB at batch 8, where no layer is checkpointed.",
+    "Samples per second per GPU go from 7.26 to 25.7 over the row's two points, a row gain of 3.539x (+253.9%: 3.694x at batch 1, 3.390x at batch 8).",
+    "Every check passed on every repeat (verbatim `compare.py run` log archived in `competition/artifacts/opt_hf_compare_3rep.txt`). Peak memory is 30.1 GiB against 31.5 GiB at batch 1 and 40.3 GiB against 31.6 GiB at batch 8.",
   ],
   reproduce: [
     {
       label: "One point",
       code: "python scripts/benchmarks/reference/compare.py measure qwen3-4b-offline-grpo-1gpu --point 6144x1",
-      note: "One H200, ~1–2 minutes for one launch of the current checkout.",
+      note: "One H200, ~40 s for one warm launch of the current checkout (zero env vars).",
     },
     {
       label: "Full 3-repeat interleaved A/B",
@@ -502,11 +566,11 @@ export const optHf: OptEntry = {
   platforms: [
     {
       name: "Modal",
-      use: "Official 3-repeat H200 full-row measurement, stage A/B runs, and CUDA-graph equivalence tests.",
+      use: "H200 ablation sweeps, torch profiling, earlier full-row 3-repeat H200 measurements (2.36x and 3.10x stages), and CUDA-graph equivalence tests.",
     },
     {
       name: "Hugging Face Jobs",
-      use: "Earlier full-row H200 baselines, two-point A/B checks of the start-up changes, in-image import-time profiles, and CPU convention tests.",
+      use: "Final official 3-repeat interleaved H200 full-row measurement of 6c99fc82 (3.539x, HF Job 6b1d354acc12545d65654dca), GPU kernel parity tests for fused Qwen3 decoder/norm/direct-dW kernels, and in-image import-time profiles.",
     },
     {
       name: "Lovable",
@@ -518,9 +582,9 @@ export const optHf: OptEntry = {
   ],
   limits: [
     "The row has two points, 6,144 tokens at batch 1 and at batch 8, and both are measured.",
-    "The replayed step needs per_device_train_batch_size: 1 and a model family whose forward captures. Elsewhere the eager step runs, at the base speed.",
-    "The gain at batch 8 is smaller than at batch 1, 2.82x against 3.40x: the per-row attention saving shrinks as rows fill the batch.",
-    "The checkpointing plan trades memory for speed: on a GPU or model where activations do not fit, it checkpoints as many layers as needed and the gain from it shrinks.",
-    "Shared components (coordinated_map, grouped AdamWBF16 on Hopper, deferred fp32 gradient clip, and deferred entrypoint imports) live in core Halo modules and benefit other single-GPU Hopper runs without changing GRPO-specific paths.",
+    "Captured row and packed step graphs fall back cleanly to the eager step on uncapturable layouts or unseen lengths.",
+    "The gain at batch 8 is 3.390x against 3.694x at batch 1: launch overhead shrinks as the larger batch saturates compute.",
+    "Fused Qwen3 Triton decoder kernels target SM90/SM100/SM120 GPUs (`HALO_FUSED_DECODER=0` disables them), and the checkpointing plan falls back to checkpointed layers on tighter VRAM budgets.",
+    "Shared components (coordinated_map, grouped AdamWBF16 on Hopper, single-launch 128-bit L2 norm, deferred fp32 gradient clip, and deferred entrypoint imports) live in core Halo modules and benefit other single-GPU Hopper runs.",
   ],
 };

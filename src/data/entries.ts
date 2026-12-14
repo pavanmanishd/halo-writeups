@@ -12,7 +12,7 @@ import type { EntryCard, FtEntry, OptEntry } from "./types";
 
 /**
  * Ordered with strongest verified headline entries first:
- * Mistral Small 4 (35.43× CPU), Qwen3-4B GRPO (3.10× H200), Muse Glimmer 30B (1.93× H200 + 32k),
+ * Mistral Small 4 (35.43× CPU), Qwen3-4B GRPO (3.54× H200), Muse Glimmer 30B (1.93× H200 + 32k),
  * followed by the remaining CPU and GPU optimization tracks.
  */
 export const optEntries: OptEntry[] = [
@@ -59,7 +59,7 @@ const optNotes: Record<string, string> = {
   "opt-mistral":
     "16-CPU data pipeline: zero-dependency C11+pthreads Parquet, mmap BPE, and BFD packing",
   "opt-hf":
-    "1× H200 offline GRPO: FA3 varlen micro-batches, batch-1 CUDA graph, data-planned uncheckpointing",
+    "1× H200 offline GRPO: packed & one-row CUDA step graphs, completion-only head, fused Qwen3 Triton kernels",
   "opt-meta":
     "1× H200 30B LoRA SFT: single-copy e4m3 base + planned uncheckpointing; fits 32k where base OOMs",
   "opt-nemotron":
@@ -124,7 +124,7 @@ export const entryCards: EntryCard[] = [...ftCards, ...optCards];
 export const overview = {
   title: "Halo writeups",
   standfirst:
-    "Nine entries for White Circle's Halo competition: seven systems optimizations targeting real bottlenecks from bare-metal C11 to Hopper kernels (35.43× on 16-CPU data processing, 3.10× on H200 offline GRPO, and 1.93× on 30B LoRA SFT) and two post-trained small models graded by deterministic verifiers that cannot be gamed (Ministral-3-8B bytecode decompilation, 9.1% → 70.7%; Qwen3-4B game-patch regression testing, 0.0% → 77.8%). Every number below comes from paired base-vs.-branch runs or compiler and simulator checks, with full logs archived.",
+    "Nine entries for White Circle's Halo competition: seven systems optimizations targeting real bottlenecks from bare-metal C11 to Hopper kernels (35.43× on 16-CPU data processing, 3.54× on H200 offline GRPO, and 1.93× on 30B LoRA SFT) and two post-trained small models graded by deterministic verifiers that cannot be gamed (Ministral-3-8B bytecode decompilation, 9.1% → 70.7%; Qwen3-4B game-patch regression testing, 0.0% → 77.8%). Every number below comes from paired base-vs.-branch runs or compiler and simulator checks, with full logs archived.",
   paragraphs: [
     "Every optimization entry pits our branch against the unchanged base commit inside the same job, scored by geometric mean across all fitted workload points with every Halo correctness check green (identical batch digests and in-band losses on GPU; bit-identical content hashes on CPU).",
     "Both post-training entries report program-verified accuracy across three seeds on held-out and fresh splits alongside general-capability retention checks. Where a stage regressed or stayed unrun (such as our offline GRPO experiment on ft-mistral), the writeup puts the failure on the page.",
